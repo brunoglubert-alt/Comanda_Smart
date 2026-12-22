@@ -226,8 +226,8 @@
           <div class="grid grid-cols-12 gap-2.5">
             <div class="col-span-4">
               <label for="new-table" class="block text-[11px] font-semibold text-slate-300 mb-1">Mesa / Nº *</label>
-              <input id="new-table" type="text" oninput="window.updateReceiptMeta()" placeholder="Ex: 01"
-                class="w-full px-2.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono font-bold text-sm text-center focus:outline-none focus:border-emerald-400" />
+              <input id="new-table" type="text" oninput="window.checkTableAvailability(); window.updateReceiptMeta();" placeholder="Ex: 01"
+                class="w-full px-2.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono font-bold text-sm text-center focus:outline-none focus:border-emerald-400 transition-colors" />
             </div>
             <div class="col-span-8">
               <label for="new-client" class="block text-[11px] font-semibold text-slate-300 mb-1">Cliente *</label>
@@ -235,6 +235,7 @@
                 class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-400" />
               <datalist id="loyalty-clients-datalist"></datalist>
             </div>
+            <div id="table-occupied-warning" class="hidden col-span-12 text-[11px] px-3 py-2 rounded-xl bg-red-950/70 border border-red-500/50 text-red-200 font-semibold leading-snug"></div>
             <div class="col-span-12">
               <label for="new-phone" class="block text-[11px] font-semibold text-slate-300 mb-1">Telefone (opcional)</label>
               <input id="new-phone" type="tel" placeholder="(81) 99999-9999"
@@ -271,8 +272,8 @@
           <div class="bg-cardDark p-3.5 flex gap-2">
             <button type="button" onclick="window.clearNewOrder()"
               class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs uppercase">Limpar</button>
-            <button type="button" onclick="window.saveNewOrder()"
-              class="flex-1 py-3 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider shadow transition active:scale-[0.98]">
+            <button id="btn-save-new-order" type="button" onclick="window.saveNewOrder()"
+              class="flex-1 py-3 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold text-xs uppercase tracking-wider shadow transition active:scale-[0.98]">
               ✅ Abrir Comanda
             </button>
           </div>
@@ -748,189 +749,118 @@
         return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
       }
 
-      function esc(s) {
-        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      // Normalize table identifiers so "1", "01", "mesa 1", "Mesa 01", and " 01 " match identically
+      function normalizeTableId(raw) {
+        var s = String(raw || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        s = s.replace(/\bmesa\b/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!s) return '';
+        if (/^\d+$/.test(s)) {
+          return String(parseInt(s, 10));
+        }
+        return s.toUpperCase();
       }
 
-      function orderSubtotal(o) {
-        return (o.items || []).reduce(function (sum, it) {
-          return sum + Number(it.qty || 0) * Number(it.price || 0);
-        }, 0);
+      // Returns an active OPEN order occupying the given table identifier, or null if available
+      function findOpenOrderByTable(tableInput) {
+        var targetKey = normalizeTableId(tableInput);
+        if (!targetKey) return null;
+        return state.comandas.find(function (o) {
+          var isOpen = o.status === 'aberta' || o.status === 'open';
+          if (!isOpen) return false;
+          return normalizeTableId(o.table) === targetKey;
+        }) || null;
+      }
+
+      window.checkTableAvailability = function () {
+        var inputEl = document.getElementById('new-table');
+        var warnEl = document.getElementById('table-occupied-warning');
+        var btnEl = document.getElementById('btn-save-new-order');
+        if (!inputEl || !warnEl || !btnEl) return true;
+
+        var rawVal = inputEl.value.trim();
+        var occupied = rawVal ? findOpenOrderByTable(rawVal) : null;
+
+        if (occupied) {
+          inputEl.classList.remove('border-slate-700', 'focus:border-emerald-400');
+          inputEl.classList.add('border-red-500', 'focus:border-red-400', 'text-red-200');
+          warnEl.textContent = '⚠️ Mesa ' + occupied.table + ' já está ocupada (comanda aberta para ' + (occupied.customer || 'Cliente') + '). Escolha outra mesa ou adicione itens na aba Mesas.';
+          warnEl.classList.remove('hidden');
+          btnEl.disabled = true;
+          btnEl.textContent = '🚫 Mesa Ocupada';
+          return false;
+        } else {
+          inputEl.classList.remove('border-red-500', 'focus:border-red-400', 'text-red-200');
+          inputEl.classList.add('border-slate-700', 'focus:border-emerald-400');
+          warnEl.classList.add('hidden');
+          warnEl.textContent = '';
+          btnEl.disabled = false;
+          btnEl.textContent = '✅ Abrir Comanda';
+          return true;
+        }
+      };
+
+      function esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
       }
 
       function isManager() {
-        return currentUser && (currentUser.role === 'manager' || currentUser.role === 'gerente');
+        return !!(currentUser && (currentUser.role === 'manager' || currentUser.role === 'gerente'));
       }
 
       function canAccessOrder(o) {
         if (!currentUser || !o) return false;
         if (isManager()) return true;
-        var uLogin = norm(currentUser.username);
-        var uName = norm(currentUser.name);
-        return (o.waiterUsername && norm(o.waiterUsername) === uLogin) ||
-               (o.waiterName && norm(o.waiterName) === uName) ||
-               (o.collaboratorName && norm(o.collaboratorName) === uName);
+        return String(o.waiterUsername || '').toLowerCase() === String(currentUser.username || '').toLowerCase();
+      }
+
+      function orderSubtotal(o) {
+        return (o && Array.isArray(o.items) ? o.items : []).reduce(function (s, i) {
+          return s + Number(i.qty || 0) * Number(i.price || 0);
+        }, 0);
+      }
+
+      function saveLocal() {
+        try {
+          localStorage.setItem(LOCAL_KEY, JSON.stringify({
+            users: state.users,
+            menu: state.menu,
+            comandas: state.comandas,
+            loyaltyConfig: state.loyaltyConfig,
+            generalConfig: state.generalConfig,
+          }));
+        } catch (e) {}
       }
 
       function loadLocal() {
         try {
           var raw = localStorage.getItem(LOCAL_KEY);
-          if (raw) {
-            var p = JSON.parse(raw);
-            if (Array.isArray(p.users) && p.users.length) state.users = p.users;
-            if (Array.isArray(p.menu) && p.menu.length) state.menu = p.menu;
-            if (Array.isArray(p.comandas)) state.comandas = p.comandas;
-            if (p.loyaltyConfig) state.loyaltyConfig = Object.assign({}, DEFAULT_LOYALTY, p.loyaltyConfig);
-            if (p.generalConfig) state.generalConfig = Object.assign({}, DEFAULT_GENERAL, p.generalConfig);
-          } else {
-            saveLocal();
-          }
-        } catch (e) {
-          state.users = DEFAULT_USERS.slice();
-          state.menu = DEFAULT_MENU.slice();
-        }
-        DEFAULT_USERS.forEach(function (def) {
-          if (!state.users.some(function (u) { return norm(u.username) === norm(def.username); })) {
-            state.users.push(Object.assign({}, def));
-          }
-        });
+          if (!raw) return;
+          var parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.users) && parsed.users.length) state.users = parsed.users;
+          if (Array.isArray(parsed.menu) && parsed.menu.length) state.menu = parsed.menu;
+          if (Array.isArray(parsed.comandas)) state.comandas = parsed.comandas;
+          if (parsed.loyaltyConfig) state.loyaltyConfig = Object.assign({}, DEFAULT_LOYALTY, parsed.loyaltyConfig);
+          if (parsed.generalConfig) state.generalConfig = Object.assign({}, DEFAULT_GENERAL, parsed.generalConfig);
+        } catch (e) {}
       }
 
-      function saveLocal() {
-        try { localStorage.setItem(LOCAL_KEY, JSON.stringify(state)); } catch (e) {}
-      }
-
-      function setConnBadge(mode) {
-        var b1 = document.getElementById('conn-status');
-        var b2 = document.getElementById('conn-status-header');
-        var html = '';
-        if (mode === 'online') {
-          html = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Nuvem Online (Tempo Real)';
-        } else if (mode === 'permission') {
-          html = '<span class="w-2 h-2 rounded-full bg-red-400"></span> Sem permissão (Modo Local)';
-        } else {
-          html = '<span class="w-2 h-2 rounded-full bg-amber-400"></span> Modo Local (Offline)';
-        }
-        if (b1) b1.innerHTML = html;
-        if (b2) b2.innerHTML = html;
-      }
-
-      function initFirebase() {
-        var settled = false;
-        var timer = setTimeout(function () {
-          if (!settled) {
-            settled = true;
-            useCloud = false;
-            setConnBadge('local');
-          }
-        }, 2000);
-
-        try {
-          if (typeof firebase === 'undefined' || !firebase.initializeApp || !firebase.firestore) {
-            clearTimeout(timer);
-            settled = true;
-            setConnBadge('local');
-            return;
-          }
-
-          var firebaseConfig = {
-            apiKey: 'AIzaSyBBKCvIZb_ZiCZrFeqD9_nKlhuzLrUFmiY',
-            authDomain: 'comandasmart-7fe44.firebaseapp.com',
-            projectId: 'comandasmart-7fe44',
-            storageBucket: 'comandasmart-7fe44.firebasestorage.app',
-            messagingSenderId: '222854840805',
-            appId: '1:222854840805:web:dab9533fe136370820ef0c'
-          };
-
-          if (!firebase.apps || !firebase.apps.length) {
-            firebase.initializeApp(firebaseConfig);
-          }
-          db = firebase.firestore();
-
-          var onOk = function () {
-            settled = true;
-            clearTimeout(timer);
-            useCloud = true;
-            setConnBadge('online');
-          };
-
-          var onErr = function (err) {
-            if (!settled) {
-              settled = true;
-              clearTimeout(timer);
-            }
-            useCloud = false;
-            if (err && (err.code === 'permission-denied' || String(err.message || '').toLowerCase().indexOf('permission') >= 0)) {
-              setConnBadge('permission');
-            } else {
-              setConnBadge('local');
-            }
-          };
-
-          window.addEventListener('online', function () {
-            if (db) db.collection('comandas').limit(1).get().then(onOk).catch(function () { setConnBadge('local'); });
-          });
-          window.addEventListener('offline', function () {
-            useCloud = false;
-            setConnBadge('local');
-          });
-
-          db.collection('comandas').onSnapshot(function (snap) {
-            onOk();
-            state.comandas = snap.docs.map(function (d) { return Object.assign({ id: String(d.id) }, d.data()); });
-            saveLocal();
-            refreshAll();
-          }, onErr);
-
-          db.collection('usuarios').onSnapshot(function (snap) {
-            onOk();
-            if (!snap.empty) {
-              state.users = snap.docs.map(function (d) { return Object.assign({ id: String(d.id) }, d.data()); });
-              saveLocal();
-              renderUsersManage();
-            }
-          }, onErr);
-
-          db.collection('cardapio').onSnapshot(function (snap) {
-            onOk();
-            if (!snap.empty) {
-              state.menu = snap.docs.map(function (d) { return Object.assign({ id: String(d.id) }, d.data()); });
-              saveLocal();
-              renderQuickMenus();
-              renderMenuManage();
-            }
-          }, onErr);
-
-          db.collection('configuracoes').doc('fidelidade').onSnapshot(function (snap) {
-            onOk();
-            if (snap.exists) {
-              state.loyaltyConfig = Object.assign({}, DEFAULT_LOYALTY, snap.data());
-              saveLocal();
-              syncLoyaltyInputs();
-              renderLoyalty();
-            }
-          }, onErr);
-
-          db.collection('configuracoes').doc('geral').onSnapshot(function (snap) {
-            onOk();
-            if (snap.exists) {
-              state.generalConfig = Object.assign({}, DEFAULT_GENERAL, snap.data());
-              saveLocal();
-              renderRanking();
-            }
-          }, onErr);
-        } catch (e) {
-          clearTimeout(timer);
-          settled = true;
-          useCloud = false;
-          setConnBadge('local');
-        }
+      function setConnStatus(online, label) {
+        var html = '<span class="w-2 h-2 rounded-full ' + (online ? 'bg-emerald-400' : 'bg-amber-400') + '"></span> ' + esc(label);
+        var a = document.getElementById('conn-status');
+        var b = document.getElementById('conn-status-header');
+        if (a) a.innerHTML = html;
+        if (b) b.innerHTML = html;
       }
 
       function persistDoc(col, id, data) {
         saveLocal();
         if (useCloud && db) {
-          try { db.collection(col).doc(String(id)).set(data).catch(function () {}); } catch (e) {}
+          try { db.collection(col).doc(String(id)).set(data, { merge: true }).catch(function () {}); } catch (e) {}
         }
       }
 
@@ -941,114 +871,122 @@
         }
       }
 
-      // ==================== SHARED RECEIPT RENDERER ====================
-      function buildReceiptHTML(opts) {
-        var items = opts.items || [];
-        var editable = !!opts.editable;
-        var showRemove = !!opts.showRemove;
-        var target = opts.target || 'draft';
-        var highlightKey = opts.highlightKey || null;
-        var subtotal = items.reduce(function (s, i) { return s + Number(i.qty || 0) * Number(i.price || 0); }, 0);
-        var count = items.reduce(function (s, i) { return s + Number(i.qty || 0); }, 0);
-        var fee = Number(opts.serviceFee || 0);
-        var total = opts.finalTotal != null ? Number(opts.finalTotal) : (subtotal + fee);
-
-        var rowsHtml = '';
-        if (!items.length) {
-          rowsHtml = '<div class="text-center text-slate-500 py-3 text-[10px]">Nenhum item lançado na notinha.</div>';
-        } else {
-          rowsHtml = items.map(function (it, idx) {
-            var lineTotal = Number(it.qty || 0) * Number(it.price || 0);
-            var itemKey = norm(it.name) + '|' + Number(it.price);
-            var hiClass = (highlightKey && highlightKey === itemKey) ? ' receipt-item-highlight' : '';
-            var qtyCell = editable
-              ? '<div class="col-span-2 flex items-center justify-center gap-0.5">' +
-                  (showRemove
-                    ? '<button type="button" onclick="window.receiptQty(\'' + target + '\',' + idx + ',-1)" class="w-4 h-4 rounded bg-slate-200 hover:bg-slate-300 text-slate-900 font-extrabold leading-none">-</button>'
-                    : '') +
-                  '<span class="font-bold px-0.5">' + it.qty + '</span>' +
-                  '<button type="button" onclick="window.receiptQty(\'' + target + '\',' + idx + ',1)" class="w-4 h-4 rounded bg-slate-200 hover:bg-slate-300 text-slate-900 font-extrabold leading-none">+</button>' +
-                '</div>'
-              : '<div class="col-span-2 text-center font-bold">' + it.qty + '</div>';
-
-            var delCell = showRemove
-              ? '<div class="col-span-1 text-right"><button type="button" onclick="window.receiptRemove(\'' + target + '\',' + idx + ')" class="text-red-600 hover:text-red-800 font-extrabold px-0.5" title="Remover item">✕</button></div>'
-              : '<div class="col-span-1 text-right text-slate-400">·</div>';
-
-            return '<div id="receipt-row-' + target + '-' + idx + '" class="grid grid-cols-12 items-center gap-1 py-1.5 px-1 text-[10px] text-slate-900' + hiClass + '">' +
-              '<div class="col-span-6 min-w-0 leading-tight">' +
-                '<div class="font-bold truncate">' + esc(it.name) + '</div>' +
-                '<div class="text-[9px] text-slate-500">' + formatBRL(it.price) + ' un.</div>' +
-              '</div>' +
-              qtyCell +
-              '<div class="col-span-3 text-right font-extrabold">' + formatBRL(lineTotal) + '</div>' +
-              delCell +
-            '</div>';
-          }).join('');
-        }
-
-        var extraSummary = '';
-        if (opts.showBreakdown) {
-          extraSummary +=
-            '<div class="flex justify-between text-[11px] text-slate-700"><span>SUBTOTAL</span><span class="font-bold">' + formatBRL(subtotal) + '</span></div>' +
-            '<div class="flex justify-between text-[11px] text-slate-700"><span>TAXA 10%</span><span class="font-bold">' + formatBRL(fee) + '</span></div>';
-          if (opts.paymentMethod) {
-            extraSummary += '<div class="flex justify-between text-[10px] text-slate-600"><span>PAGAMENTO</span><span class="font-bold">' + esc(opts.paymentMethod) + '</span></div>';
+      function initFirebase() {
+        try {
+          if (typeof firebase === 'undefined' || !firebase.initializeApp) {
+            setConnStatus(false, 'Modo Local (Offline)');
+            return;
           }
+          var firebaseConfig = {
+            projectId: 'comandasmart-7fe44',
+          };
+          if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+          db = firebase.firestore();
+          var settled = false;
+          var timer = setTimeout(function () {
+            if (!settled) {
+              settled = true;
+              useCloud = false;
+              setConnStatus(false, 'Modo Local (Timeout)');
+            }
+          }, 2000);
+          db.collection('comandas').limit(1).get().then(function () {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              useCloud = true;
+              setConnStatus(true, 'Nuvem Online (Tempo Real)');
+            }
+          }).catch(function () {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              useCloud = false;
+              setConnStatus(false, 'Modo Local (Offline)');
+            }
+          });
+        } catch (e) {
+          useCloud = false;
+          setConnStatus(false, 'Modo Local (Offline)');
         }
-
-        return '<div class="receipt-paper px-4 pt-4 pb-3 space-y-2.5 text-xs">' +
-          '<div class="text-center space-y-0.5">' +
-            '<div class="text-[11px] font-extrabold tracking-widest uppercase text-slate-900">COMANDASMART PRO</div>' +
-            '<div class="text-[10px] text-slate-600">' + esc(opts.subtitle || 'CONFERÊNCIA DE PEDIDO • CUPOM NÃO FISCAL') + '</div>' +
-          '</div>' +
-          '<div class="receipt-dash pt-2 space-y-1 text-[10px] text-slate-700">' +
-            '<div class="flex justify-between gap-2">' +
-              '<span>MESA: <strong class="text-slate-950">' + esc(opts.table || '--') + '</strong></span>' +
-              '<span>' + esc(opts.dateStr || '--/-- --:--') + '</span>' +
-            '</div>' +
-            '<div class="flex justify-between gap-2">' +
-              '<span class="truncate">CLIENTE: <strong class="text-slate-950">' + esc(opts.customer || '--') + '</strong></span>' +
-              '<span class="truncate shrink-0">OP: <strong class="text-slate-950">' + esc(opts.operator || '--') + '</strong></span>' +
-            '</div>' +
-          '</div>' +
-          '<div class="receipt-dash pt-2">' +
-            '<div class="grid grid-cols-12 text-[9px] font-extrabold text-slate-600 pb-1 border-b border-slate-300">' +
-              '<span class="col-span-6">ITEM</span>' +
-              '<span class="col-span-2 text-center">QTD</span>' +
-              '<span class="col-span-3 text-right">TOTAL</span>' +
-              '<span class="col-span-1 text-right">×</span>' +
-            '</div>' +
-            '<div class="divide-y divide-dashed divide-slate-300 py-1">' + rowsHtml + '</div>' +
-          '</div>' +
-          '<div class="receipt-dash pt-2 space-y-1">' +
-            '<div class="flex justify-between text-[11px] text-slate-700"><span>QTD. DE ITENS</span><span class="font-extrabold">' + count + '</span></div>' +
-            extraSummary +
-            '<div class="flex justify-between text-sm font-extrabold text-slate-950 pt-1 border-t border-slate-900">' +
-              '<span>' + esc(opts.totalLabel || 'TOTAL GERAL') + '</span>' +
-              '<span>' + formatBRL(total) + '</span>' +
-            '</div>' +
-          '</div>' +
-          '<div class="text-center text-[9px] text-slate-500 pt-1">*** OBRIGADO PELA PREFERÊNCIA ***</div>' +
-        '</div>' +
-        '<div class="receipt-saw bg-slateDark"></div>';
       }
 
       function revealAddedItem(target, items) {
-        var key = lastAddedKey[target];
-        if (!key) return;
-        var idx = -1;
-        for (var i = items.length - 1; i >= 0; i--) {
-          if (norm(items[i].name) + '|' + Number(items[i].price) === key) {
-            idx = i;
-            break;
+        if (!items || !items.length) return;
+        setTimeout(function () {
+          var containerId = target === 'draft' ? 'draft-receipt-container' : 'modal-receipt-container';
+          var container = document.getElementById(containerId);
+          if (!container) return;
+          var highlighted = container.querySelector('.receipt-item-highlight');
+          if (highlighted && highlighted.scrollIntoView) {
+            highlighted.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
+        }, 60);
+      }
+
+      function buildReceiptHTML(opts) {
+        var items = opts.items || [];
+        var qtyTotal = items.reduce(function (s, i) { return s + Number(i.qty || 0); }, 0);
+        var sub = items.reduce(function (s, i) { return s + Number(i.qty || 0) * Number(i.price || 0); }, 0);
+        var finalTotal = opts.finalTotal != null ? opts.finalTotal : sub;
+        var rowsHtml = '';
+        if (!items.length) {
+          rowsHtml = '<div class="py-5 text-center text-[11px] text-slate-500">Nenhum item adicionado ainda.</div>';
+        } else {
+          rowsHtml = items.map(function (it, idx) {
+            var key = norm(it.name) + '|' + Number(it.price);
+            var isHl = opts.highlightKey && opts.highlightKey === key;
+            var lineTotal = Number(it.qty || 0) * Number(it.price || 0);
+            var canDecOrDel = opts.target === 'draft' || isManager();
+            var controls = opts.editable
+              ? '<div class="flex items-center gap-1">' +
+                  (canDecOrDel ? '<button type="button" onclick="window.receiptQty(\'' + opts.target + '\',' + idx + ',-1)" class="w-6 h-6 rounded bg-slate-200 hover:bg-slate-300 text-slate-900 font-bold text-xs">-</button>' : '') +
+                  '<span class="w-5 text-center font-bold text-xs">' + it.qty + '</span>' +
+                  '<button type="button" onclick="window.receiptQty(\'' + opts.target + '\',' + idx + ',1)" class="w-6 h-6 rounded bg-slate-200 hover:bg-slate-300 text-slate-900 font-bold text-xs">+</button>' +
+                '</div>'
+              : '<span class="font-bold text-xs">' + it.qty + '</span>';
+            var removeBtn = (opts.editable && opts.showRemove)
+              ? '<button type="button" onclick="window.receiptRemove(\'' + opts.target + '\',' + idx + ')" class="text-red-600 hover:text-red-800 font-extrabold text-xs px-1">✕</button>'
+              : '';
+            return '<div class="py-2 flex items-center justify-between gap-2 text-xs ' + (isHl ? 'receipt-item-highlight' : '') + '">' +
+              '<div class="min-w-0 flex-1">' +
+                '<div class="font-bold text-slate-900 truncate">' + esc(it.name) + '</div>' +
+                '<div class="text-[10px] text-slate-500">' + formatBRL(it.price) + ' un.</div>' +
+              '</div>' +
+              controls +
+              '<div class="w-20 text-right font-bold text-slate-900 shrink-0">' + formatBRL(lineTotal) + '</div>' +
+              removeBtn +
+            '</div>';
+          }).join('');
         }
-        if (idx < 0) return;
-        var row = document.getElementById('receipt-row-' + target + '-' + idx);
-        if (row && row.scrollIntoView) {
-          row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        var breakdownHtml = '';
+        if (opts.showBreakdown) {
+          breakdownHtml =
+            '<div class="flex justify-between text-[11px] text-slate-600"><span>SUBTOTAL</span><span>' + formatBRL(sub) + '</span></div>' +
+            '<div class="flex justify-between text-[11px] text-slate-600"><span>TAXA SERVIÇO</span><span>' + formatBRL(opts.serviceFee || 0) + '</span></div>' +
+            '<div class="flex justify-between text-[11px] text-slate-600"><span>PAGAMENTO</span><span>' + esc(opts.paymentMethod || 'Pix') + '</span></div>';
         }
+        return '<div class="receipt-paper px-4 pt-5 pb-4">' +
+          '<div class="text-center space-y-0.5 mb-3">' +
+            '<div class="text-sm font-extrabold tracking-widest">COMANDASMART PRO</div>' +
+            '<div class="text-[10px] text-slate-600">' + esc(opts.subtitle || 'CUPOM NÃO FISCAL') + '</div>' +
+          '</div>' +
+          '<div class="receipt-dash my-2.5"></div>' +
+          '<div class="grid grid-cols-2 gap-1 text-[10px] text-slate-700">' +
+            '<div>MESA: <strong>' + esc(opts.table || '--') + '</strong></div>' +
+            '<div class="text-right">' + esc(opts.dateStr || '') + '</div>' +
+            '<div class="truncate">CLIENTE: <strong>' + esc(opts.customer || '--') + '</strong></div>' +
+            '<div class="text-right truncate">OP: <strong>' + esc(opts.operator || '--') + '</strong></div>' +
+          '</div>' +
+          '<div class="receipt-dash my-2.5"></div>' +
+          '<div class="flex justify-between text-[10px] font-bold text-slate-500 uppercase pb-1"><span>ITEM</span><span>QTD / TOTAL</span></div>' +
+          '<div class="divide-y divide-slate-200">' + rowsHtml + '</div>' +
+          '<div class="receipt-dash my-2.5"></div>' +
+          '<div class="flex justify-between text-[11px] text-slate-700 mb-1"><span>QTD. DE ITENS</span><strong>' + qtyTotal + '</strong></div>' +
+          breakdownHtml +
+          '<div class="flex justify-between items-center text-base font-extrabold text-slate-900 pt-1"><span>' + esc(opts.totalLabel || 'TOTAL GERAL') + '</span><span>' + formatBRL(finalTotal) + '</span></div>' +
+          '<div class="text-center text-[10px] text-slate-500 mt-4">*** OBRIGADO PELA PREFERÊNCIA ***</div>' +
+        '</div><div class="receipt-saw"></div>';
       }
 
       window.receiptQty = function (target, idx, delta) {
@@ -1204,6 +1142,7 @@
       function refreshAll() {
         if (!currentUser) return;
         updateLoyaltyDatalist();
+        window.checkTableAvailability();
         renderTables();
         renderRanking();
         renderLoyalty();
@@ -1604,6 +1543,7 @@
         if (b) b.classList.add('hidden');
         draftItems = [];
         lastAddedKey.draft = null;
+        window.checkTableAvailability();
         renderDraft();
       };
 
@@ -1614,6 +1554,13 @@
         if (!table || !client) {
           playSound('error');
           showToast('Informe a mesa e o nome do cliente!', 'error');
+          return;
+        }
+        var occupiedOrder = findOpenOrderByTable(table);
+        if (occupiedOrder) {
+          window.checkTableAvailability();
+          playSound('error');
+          showToast('Mesa ' + occupiedOrder.table + ' já está ocupada (' + (occupiedOrder.customer || 'Cliente') + '). Escolha outra mesa disponível!', 'error');
           return;
         }
         if (!draftItems.length) {
