@@ -7,6 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='24' fill='%230b1120'/%3E%3Ctext x='64' y='84' font-size='64' font-weight='bold' text-anchor='middle' fill='%2310b981' font-family='sans-serif'%3ECS%3C/text%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='24' fill='%230b1120'/%3E%3Ctext x='64' y='84' font-size='64' font-weight='bold' text-anchor='middle' fill='%2310b981' font-family='sans-serif'%3ECS%3C/text%3E%3C/svg%3E" />
   <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22ComandaSmart%20Pro%22%2C%22short_name%22%3A%22ComandaSmart%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230b1120%22%2C%22theme_color%22%3A%22%230b1120%22%7D" />
   <title>ComandaSmart Pro</title>
   <!-- Tailwind CSS -->
@@ -961,7 +963,9 @@
             var hiClass = (highlightKey && highlightKey === itemKey) ? ' receipt-item-highlight' : '';
             var qtyCell = editable
               ? '<div class="col-span-2 flex items-center justify-center gap-0.5">' +
-                  '<button type="button" onclick="window.receiptQty(\'' + target + '\',' + idx + ',-1)" class="w-4 h-4 rounded bg-slate-200 hover:bg-slate-300 text-slate-900 font-extrabold leading-none">-</button>' +
+                  (showRemove
+                    ? '<button type="button" onclick="window.receiptQty(\'' + target + '\',' + idx + ',-1)" class="w-4 h-4 rounded bg-slate-200 hover:bg-slate-300 text-slate-900 font-extrabold leading-none">-</button>'
+                    : '') +
                   '<span class="font-bold px-0.5">' + it.qty + '</span>' +
                   '<button type="button" onclick="window.receiptQty(\'' + target + '\',' + idx + ',1)" class="w-4 h-4 rounded bg-slate-200 hover:bg-slate-300 text-slate-900 font-extrabold leading-none">+</button>' +
                 '</div>'
@@ -1054,6 +1058,11 @@
           if (draftItems[idx].qty <= 0) draftItems.splice(idx, 1);
           renderDraft();
         } else if (target === 'modal' && activeOrderId) {
+          if (delta < 0 && !isManager()) {
+            playSound('error');
+            showToast('Apenas o gerente pode diminuir quantidades em comandas abertas.', 'error');
+            return;
+          }
           var o = state.comandas.find(function (c) { return String(c.id) === String(activeOrderId); });
           if (!o || !canAccessOrder(o) || !o.items || !o.items[idx]) return;
           o.items[idx].qty += delta;
@@ -1070,6 +1079,11 @@
           draftItems.splice(idx, 1);
           renderDraft();
         } else if (target === 'modal' && activeOrderId) {
+          if (!isManager()) {
+            playSound('error');
+            showToast('Apenas o gerente pode excluir itens em comandas abertas.', 'error');
+            return;
+          }
           var o = state.comandas.find(function (c) { return String(c.id) === String(activeOrderId); });
           if (!o || !canAccessOrder(o) || !o.items || !o.items[idx]) return;
           o.items.splice(idx, 1);
@@ -1663,6 +1677,7 @@
         var d = new Date(o.openedAt || Date.now());
         var dateStr = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' +
           d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        var mgr = isManager();
         el.innerHTML = buildReceiptHTML({
           subtitle: 'COMANDA ABERTA • CUPOM NÃO FISCAL',
           table: o.table,
@@ -1671,7 +1686,7 @@
           dateStr: dateStr,
           items: o.items || [],
           editable: true,
-          showRemove: true,
+          showRemove: mgr,
           target: 'modal',
           highlightKey: lastAddedKey.modal,
           totalLabel: 'TOTAL PARCIAL',
