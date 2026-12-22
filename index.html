@@ -1,0 +1,2012 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22ComandaSmart%20Pro%22%2C%22short_name%22%3A%22ComandaSmart%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230b1120%22%2C%22theme_color%22%3A%22%230b1120%22%7D" />
+  <title>ComandaSmart Pro</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <!-- Firebase v10.12.2 Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slateDark: '#0b1120',
+            cardDark: '#131c31',
+            borderDark: '#23304d',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Clean, loose document scrolling with visible lateral scrollbar */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: auto;
+      scrollbar-color: #64748b #0f172a;
+      background-color: #0b1120;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+    }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #64748b; border-radius: 9999px; border: 2px solid #0f172a; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    .safe-scroll-bottom {
+      padding-bottom: calc(11rem + env(safe-area-inset-bottom, 0px));
+    }
+    .safe-nav-bar {
+      padding-bottom: calc(1.1rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.97); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.2s ease-out forwards; }
+
+    @keyframes itemFlash {
+      0% { background-color: rgba(16, 185, 129, 0.35); }
+      100% { background-color: transparent; }
+    }
+    .receipt-item-highlight {
+      animation: itemFlash 1.8s ease-out forwards;
+      border-radius: 6px;
+    }
+
+    @keyframes voicePulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .mic-listening {
+      background: #ef4444 !important;
+      color: #fff !important;
+      animation: voicePulse 1.3s infinite;
+    }
+
+    /* Supermarket-style thermal receipt */
+    .receipt-paper {
+      background: #fffdf7;
+      color: #0f172a;
+      font-family: 'JetBrains Mono', monospace;
+      position: relative;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+    .receipt-dash {
+      border-top: 1.5px dashed #94a3b8;
+    }
+    .receipt-saw {
+      height: 10px;
+      background-image:
+        linear-gradient(135deg, #fffdf7 50%, transparent 50%),
+        linear-gradient(225deg, #fffdf7 50%, transparent 50%);
+      background-position: bottom left;
+      background-size: 16px 10px;
+      background-repeat: repeat-x;
+    }
+
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+  </style>
+</head>
+<body class="bg-slateDark text-slate-100">
+
+  <!-- GLOBAL TOAST -->
+  <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-[10050] w-[92%] max-w-md flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== 1) LOGIN SCREEN ==================== -->
+  <div id="login-screen" class="fixed inset-0 z-[9999] overflow-y-auto bg-gradient-to-br from-slateDark via-[#0f172a] to-slate-950 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-cardDark border border-borderDark rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5 animate-pop my-auto">
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-900/50">
+          <svg class="w-8 h-8 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-white">ComandaSmart <span class="text-emerald-400">Pro</span></h1>
+        <p class="text-xs text-slate-400">Acesso por Usuário • Sincronização em Tempo Real</p>
+        <div id="conn-status" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span> Verificando conexão...
+        </div>
+      </div>
+
+      <form onsubmit="window.handleLoginSubmit(event)" class="space-y-3">
+        <div>
+          <label for="login-user" class="block text-[11px] font-semibold text-slate-300 mb-1">Usuário</label>
+          <input id="login-user" type="text" autocomplete="username" placeholder="Ex: gerente, joao, maria"
+            class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-400" />
+        </div>
+        <div>
+          <label for="login-pass" class="block text-[11px] font-semibold text-slate-300 mb-1">Senha</label>
+          <input id="login-pass" type="password" autocomplete="current-password" placeholder="••••"
+            class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-400" />
+        </div>
+        <button type="submit"
+          class="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm uppercase tracking-wider shadow-lg transition active:scale-[0.98]">
+          Entrar no Sistema
+        </button>
+      </form>
+
+      <div class="border-t border-borderDark pt-4 space-y-2.5">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 text-center">Acesso Rápido</p>
+        <button type="button" onclick="window.quickLogin('gerente','1234')"
+          class="w-full py-3 px-3.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center justify-between gap-2 transition active:scale-[0.98]">
+          <span>👑 Gerente (Master)</span>
+          <span class="font-mono text-[10px] opacity-90">gerente / 1234</span>
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="window.quickLogin('joao','1234')"
+            class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold text-left transition active:scale-[0.98]">
+            <div>🧑‍🍳 João Silva</div>
+            <div class="font-mono text-[10px] text-emerald-400">joao / 1234</div>
+          </button>
+          <button type="button" onclick="window.quickLogin('maria','1234')"
+            class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold text-left transition active:scale-[0.98]">
+            <div>👩‍🍳 Maria Souza</div>
+            <div class="font-mono text-[10px] text-emerald-400">maria / 1234</div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APP SHELL ==================== -->
+  <div id="app-shell" class="hidden w-full flex flex-col safe-scroll-bottom">
+
+    <!-- HEADER -->
+    <header class="sticky top-0 z-30 w-full bg-slateDark/95 backdrop-blur border-b border-borderDark px-3 sm:px-4 py-2.5">
+      <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow">
+            <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h2 id="header-user-name" class="text-sm font-extrabold text-white truncate">--</h2>
+              <span id="header-role-badge" class="shrink-0 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">--</span>
+            </div>
+            <div id="conn-status-header" class="text-[10px] text-slate-300 flex items-center gap-1.5 mt-0.5 truncate">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Verificando conexão...
+            </div>
+          </div>
+        </div>
+        <button type="button" onclick="window.logout()"
+          class="shrink-0 px-3 py-2 rounded-xl bg-slate-800 hover:bg-red-950/70 border border-slate-700 hover:border-red-500/50 text-xs font-bold text-slate-200 hover:text-red-300 transition">
+          Sair
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="w-full max-w-3xl mx-auto px-3 sm:px-4 pt-4 space-y-4">
+
+      <!-- ===== TAB 1: NOVA COMANDA (DEFAULT POST-LOGIN) ===== -->
+      <section id="view-nova" class="space-y-4 animate-pop">
+        <div>
+          <h3 class="text-lg font-extrabold text-white">Nova Comanda</h3>
+          <p class="text-xs text-slate-400">Abra uma mesa com itens manuais, cardápio rápido ou voz com ML e preço.</p>
+        </div>
+
+        <div class="bg-cardDark border border-borderDark rounded-2xl p-3.5 sm:p-4 space-y-3">
+          <div class="grid grid-cols-12 gap-2.5">
+            <div class="col-span-4">
+              <label for="new-table" class="block text-[11px] font-semibold text-slate-300 mb-1">Mesa / Nº *</label>
+              <input id="new-table" type="text" oninput="window.updateReceiptMeta()" placeholder="Ex: 01"
+                class="w-full px-2.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono font-bold text-sm text-center focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div class="col-span-8">
+              <label for="new-client" class="block text-[11px] font-semibold text-slate-300 mb-1">Cliente *</label>
+              <input id="new-client" type="text" list="loyalty-clients-datalist" oninput="window.onLoyaltyClientInput(); window.updateReceiptMeta();" placeholder="Nome do cliente"
+                class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-400" />
+              <datalist id="loyalty-clients-datalist"></datalist>
+            </div>
+            <div class="col-span-12">
+              <label for="new-phone" class="block text-[11px] font-semibold text-slate-300 mb-1">Telefone (opcional)</label>
+              <input id="new-phone" type="tel" placeholder="(81) 99999-9999"
+                class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-400" />
+            </div>
+          </div>
+          <div id="loyalty-lookup-badge" class="hidden text-[11px] px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 font-semibold"></div>
+        </div>
+
+        <div class="bg-cardDark border border-borderDark rounded-2xl p-3.5 sm:p-4 space-y-3">
+          <div class="flex items-center gap-2">
+            <button id="btn-mic-nova" type="button" onclick="window.toggleVoice('nova')"
+              class="w-11 h-11 shrink-0 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-lg flex items-center justify-center" title="Ditar por voz (pt-BR)">🎤</button>
+            <input id="new-voice-text" type="text" placeholder="Ex: 2 cerveja 600 ml 12 reais, 1 suco 300ml por 8,50"
+              class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400" />
+            <button type="button" onclick="window.parseAndAddItems('nova')"
+              class="h-11 px-3 shrink-0 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center justify-center">+ Add</button>
+          </div>
+          <div id="voice-status-nova" class="text-[11px] text-slate-400">Ditado pt-BR pronto (auto-cadastra itens novos com ML e valor).</div>
+          <div id="menu-quick-nova" class="flex gap-1.5 overflow-x-auto pb-1"></div>
+          <div class="pt-2 border-t border-borderDark grid grid-cols-12 gap-2">
+            <input id="manual-name" type="text" placeholder="Item manual (ex: Gin 500ml)"
+              class="col-span-6 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs" />
+            <input id="manual-price" type="number" step="0.5" min="0" placeholder="R$"
+              class="col-span-3 px-2 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs text-center" />
+            <button type="button" onclick="window.addManualItem()"
+              class="col-span-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">+ Item</button>
+          </div>
+        </div>
+
+        <!-- LIVE SUPERMARKET RECEIPT PREVIEW -->
+        <div id="draft-receipt-anchor" class="rounded-2xl overflow-hidden border border-amber-200/30 shadow-xl">
+          <div id="draft-receipt-container"></div>
+          <div class="bg-cardDark p-3.5 flex gap-2">
+            <button type="button" onclick="window.clearNewOrder()"
+              class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs uppercase">Limpar</button>
+            <button type="button" onclick="window.saveNewOrder()"
+              class="flex-1 py-3 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider shadow transition active:scale-[0.98]">
+              ✅ Abrir Comanda
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== TAB 2: MESAS ===== -->
+      <section id="view-mesas" class="hidden space-y-4 animate-pop">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-lg font-extrabold text-white">Mesas &amp; Comandas</h3>
+            <p id="mesas-scope-info" class="text-xs text-slate-400">Suas comandas abertas e encerradas.</p>
+          </div>
+          <button type="button" onclick="window.switchTab('nova')"
+            class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider shadow-lg transition active:scale-95">
+            + Nova Comanda
+          </button>
+        </div>
+
+        <div class="flex bg-cardDark border border-borderDark rounded-xl p-1 gap-1">
+          <button id="subtab-abertas" type="button" onclick="window.switchMesasSubtab('abertas')"
+            class="flex-1 py-2 rounded-lg text-xs font-extrabold bg-emerald-500/20 text-emerald-300 transition">
+            🟢 Abertas (<span id="count-abertas">0</span>)
+          </button>
+          <button id="subtab-fechadas" type="button" onclick="window.switchMesasSubtab('fechadas')"
+            class="flex-1 py-2 rounded-lg text-xs font-extrabold text-slate-400 hover:text-white transition">
+            📜 Histórico (<span id="count-fechadas">0</span>)
+          </button>
+        </div>
+
+        <div id="open-tables-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        <div id="closed-tables-list" class="hidden space-y-2.5"></div>
+      </section>
+
+      <!-- ===== TAB 3: RANKING ===== -->
+      <section id="view-ranking" class="hidden space-y-4 animate-pop">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-lg font-extrabold text-white">Ranking da Equipe</h3>
+            <p class="text-xs text-slate-400">Produtividade baseada em comandas fechadas no ciclo atual.</p>
+          </div>
+          <button id="btn-reset-ranking-tab" type="button" onclick="window.openConfirmReset('ranking')"
+            class="hidden px-3.5 py-2 rounded-xl bg-red-950/80 hover:bg-red-900 border border-red-500/50 text-red-200 text-xs font-extrabold transition active:scale-95">
+            🗑️ Limpar / Zerar Ranking
+          </button>
+        </div>
+        <div id="ranking-reset-banner" class="hidden text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2"></div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-cardDark border border-borderDark rounded-2xl p-3 text-center">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Total Vendido</div>
+            <div id="rank-kpi-total" class="text-sm font-mono font-extrabold text-emerald-400 mt-1">R$ 0,00</div>
+          </div>
+          <div class="bg-cardDark border border-borderDark rounded-2xl p-3 text-center">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Comandas</div>
+            <div id="rank-kpi-orders" class="text-sm font-mono font-extrabold text-white mt-1">0</div>
+          </div>
+          <div class="bg-cardDark border border-borderDark rounded-2xl p-3 text-center">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Ticket Médio</div>
+            <div id="rank-kpi-avg" class="text-sm font-mono font-extrabold text-amber-400 mt-1">R$ 0,00</div>
+          </div>
+        </div>
+        <div id="ranking-list" class="space-y-2.5"></div>
+      </section>
+
+      <!-- ===== TAB 4: FIDELIDADE ===== -->
+      <section id="view-fidelidade" class="hidden space-y-4 animate-pop">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-lg font-extrabold text-white">Clientes &amp; Fidelidade</h3>
+            <p id="loyalty-subtitle" class="text-xs text-slate-400"></p>
+          </div>
+          <button id="btn-reset-loyalty-tab" type="button" onclick="window.openConfirmReset('loyalty')"
+            class="hidden px-3.5 py-2 rounded-xl bg-red-950/80 hover:bg-red-900 border border-red-500/50 text-red-200 text-xs font-extrabold transition active:scale-95">
+            🗑️ Limpar / Zerar Fidelidade
+          </button>
+        </div>
+
+        <div id="loyalty-editor-card" class="hidden bg-cardDark border border-amber-500/40 rounded-2xl p-4 space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-amber-400">⚙️ Ajustar Metas de Premiação</h4>
+          <div class="grid grid-cols-12 gap-2">
+            <div class="col-span-4">
+              <label for="fid-month-goal" class="block text-[10px] font-semibold text-slate-300 mb-1">Meta Mês</label>
+              <input id="fid-month-goal" type="number" min="1" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs text-center" />
+            </div>
+            <div class="col-span-8">
+              <label for="fid-month-reward" class="block text-[10px] font-semibold text-slate-300 mb-1">Brinde Mês</label>
+              <input id="fid-month-reward" type="text" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs" />
+            </div>
+            <div class="col-span-4">
+              <label for="fid-year-goal" class="block text-[10px] font-semibold text-slate-300 mb-1">Meta Ano</label>
+              <input id="fid-year-goal" type="number" min="1" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs text-center" />
+            </div>
+            <div class="col-span-8">
+              <label for="fid-year-reward" class="block text-[10px] font-semibold text-slate-300 mb-1">Brinde Ano</label>
+              <input id="fid-year-reward" type="text" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs" />
+            </div>
+          </div>
+          <button type="button" onclick="window.saveLoyaltyConfigFromTab('fid')"
+            class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs uppercase transition active:scale-[0.98]">
+            💾 Salvar Metas de Fidelidade
+          </button>
+        </div>
+
+        <div id="loyalty-reset-banner" class="hidden text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2"></div>
+        <div id="loyalty-list" class="space-y-3"></div>
+      </section>
+
+      <!-- ===== TAB 5: ADMIN / EQUIPE (MANAGER ONLY) ===== -->
+      <section id="view-gestao" class="hidden space-y-4 animate-pop">
+        <div>
+          <h3 class="text-lg font-extrabold text-amber-400">Admin / Equipe (Exclusivo Gerente)</h3>
+          <p class="text-xs text-slate-400">Configure metas de fidelidade, limpe dados e gerencie a equipe.</p>
+        </div>
+
+        <div class="bg-cardDark border border-amber-500/40 rounded-2xl p-4 space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-amber-400">⚙️ Metas de Fidelidade</h4>
+          <div class="grid grid-cols-12 gap-2.5">
+            <div class="col-span-4">
+              <label for="cfg-month-goal" class="block text-[11px] font-semibold text-slate-300 mb-1">Meta Mensal</label>
+              <input id="cfg-month-goal" type="number" min="1" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-sm text-center" />
+            </div>
+            <div class="col-span-8">
+              <label for="cfg-month-reward" class="block text-[11px] font-semibold text-slate-300 mb-1">Brinde Mensal</label>
+              <input id="cfg-month-reward" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm" />
+            </div>
+            <div class="col-span-4">
+              <label for="cfg-year-goal" class="block text-[11px] font-semibold text-slate-300 mb-1">Meta Anual</label>
+              <input id="cfg-year-goal" type="number" min="1" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-sm text-center" />
+            </div>
+            <div class="col-span-8">
+              <label for="cfg-year-reward" class="block text-[11px] font-semibold text-slate-300 mb-1">Brinde Anual</label>
+              <input id="cfg-year-reward" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm" />
+            </div>
+          </div>
+          <button type="button" onclick="window.saveLoyaltyConfigFromTab('cfg')"
+            class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs uppercase transition active:scale-[0.98]">
+            💾 Salvar Metas de Fidelidade
+          </button>
+        </div>
+
+        <div class="bg-cardDark border border-red-500/40 rounded-2xl p-4 space-y-2.5">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-red-300">🧹 Limpeza &amp; Reinício de Ciclos</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button type="button" onclick="window.openConfirmReset('loyalty')"
+              class="py-3 px-3 rounded-xl bg-red-950/70 hover:bg-red-900/80 border border-red-500/50 text-red-200 text-xs font-extrabold transition active:scale-95">
+              🗑️ Limpar / Zerar Fidelidade
+            </button>
+            <button type="button" onclick="window.openConfirmReset('ranking')"
+              class="py-3 px-3 rounded-xl bg-red-950/70 hover:bg-red-900/80 border border-red-500/50 text-red-200 text-xs font-extrabold transition active:scale-95">
+              🗑️ Limpar / Zerar Ranking
+            </button>
+            <button type="button" onclick="window.openConfirmReset('history')"
+              class="py-3 px-3 rounded-xl bg-red-950/70 hover:bg-red-900/80 border border-red-500/50 text-red-200 text-xs font-extrabold transition active:scale-95">
+              🧹 Limpar Histórico
+            </button>
+          </div>
+          <p class="text-[10px] text-slate-400">Nota: "Limpar Histórico" apaga apenas comandas com status <span class="font-mono text-slate-300">fechada</span>, mantendo mesas abertas intactas.</p>
+        </div>
+
+        <div class="bg-cardDark border border-borderDark rounded-2xl p-4 space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-400">👥 Usuários da Equipe</h4>
+          <div class="grid grid-cols-12 gap-2">
+            <input id="cfg-user-name" type="text" placeholder="Nome completo"
+              class="col-span-5 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs" />
+            <input id="cfg-user-login" type="text" placeholder="Login"
+              class="col-span-3 px-2 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs" />
+            <input id="cfg-user-pass" type="text" placeholder="Senha"
+              class="col-span-2 px-2 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs text-center" />
+            <button type="button" onclick="window.addStaffUser()"
+              class="col-span-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">+ Add</button>
+          </div>
+          <div id="users-manage-list" class="space-y-2"></div>
+        </div>
+
+        <div class="bg-cardDark border border-borderDark rounded-2xl p-4 space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-400">🍔 Gerenciar Cardápio</h4>
+          <div class="grid grid-cols-12 gap-2">
+            <input id="cfg-menu-name" type="text" placeholder="Nome do produto"
+              class="col-span-6 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs" />
+            <input id="cfg-menu-price" type="number" step="0.5" min="0" placeholder="R$"
+              class="col-span-3 px-2 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs text-center" />
+            <button type="button" onclick="window.addMenuItem()"
+              class="col-span-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">+ Salvar</button>
+          </div>
+          <div id="menu-manage-list" class="space-y-2"></div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ==================== 3) BOTTOM NAVIGATION ==================== -->
+    <nav id="bottom-nav" class="hidden fixed bottom-0 left-0 right-0 z-30 w-full bg-slateDark/95 backdrop-blur border-t border-borderDark px-2 pt-2 safe-nav-bar">
+      <div id="bottom-nav-grid" class="max-w-3xl mx-auto grid grid-cols-4 gap-1 items-stretch">
+        <button type="button" onclick="window.switchTab('nova')" data-tab="nova" class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-emerald-400 bg-emerald-500/10">
+          <span class="text-base leading-none h-4 flex items-center justify-center">➕</span>
+          <span class="text-[10px] font-bold mt-1 truncate w-full text-center">Nova</span>
+        </button>
+        <button type="button" onclick="window.switchTab('mesas')" data-tab="mesas" class="nav-btn relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-400">
+          <span id="badge-mesas" class="hidden absolute top-0.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-extrabold flex items-center justify-center">0</span>
+          <span class="text-base leading-none h-4 flex items-center justify-center">🧾</span>
+          <span class="text-[10px] font-bold mt-1 truncate w-full text-center">Mesas</span>
+        </button>
+        <button type="button" onclick="window.switchTab('ranking')" data-tab="ranking" class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-400">
+          <span class="text-base leading-none h-4 flex items-center justify-center">📊</span>
+          <span class="text-[10px] font-bold mt-1 truncate w-full text-center">Ranking</span>
+        </button>
+        <button type="button" onclick="window.switchTab('fidelidade')" data-tab="fidelidade" class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-400">
+          <span class="text-base leading-none h-4 flex items-center justify-center">⭐</span>
+          <span class="text-[10px] font-bold mt-1 truncate w-full text-center">Fidelidade</span>
+        </button>
+        <button id="nav-btn-gestao" type="button" onclick="window.switchTab('gestao')" data-tab="gestao" class="nav-btn hidden flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-400">
+          <span class="text-base leading-none h-4 flex items-center justify-center">⚙️</span>
+          <span class="text-[10px] font-bold mt-1 truncate w-full text-center">Admin/Equipe</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL: OPEN ORDER DETAIL ==================== -->
+  <div id="modal-table" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slateDark border border-borderDark w-full max-w-lg max-h-[90dvh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 bg-cardDark border-b border-borderDark flex items-center justify-between shrink-0 gap-2">
+        <div class="min-w-0">
+          <h3 id="modal-table-title" class="text-base font-extrabold text-white truncate">Mesa</h3>
+          <p id="modal-table-sub" class="text-xs text-slate-400 truncate">Cliente • Atendente</p>
+        </div>
+        <button type="button" onclick="window.closeTableModal()" class="w-9 h-9 shrink-0 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+        <div class="bg-cardDark border border-borderDark rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center gap-2">
+            <button id="btn-mic-modal" type="button" onclick="window.toggleVoice('modal')"
+              class="w-11 h-11 shrink-0 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-lg flex items-center justify-center">🎤</button>
+            <input id="modal-voice-text" type="text" placeholder="Ex: 1 cerveja 600 ml 12 reais"
+              class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400" />
+            <button type="button" onclick="window.parseAndAddItems('modal')"
+              class="h-11 px-3 shrink-0 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs">+ Add</button>
+          </div>
+          <div id="menu-quick-modal" class="flex gap-1.5 overflow-x-auto pb-1"></div>
+        </div>
+
+        <div id="modal-receipt-container" class="rounded-2xl overflow-hidden border border-amber-200/30 shadow-xl"></div>
+      </div>
+
+      <div class="p-4 bg-cardDark border-t border-borderDark flex gap-2.5 shrink-0" style="padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));">
+        <button type="button" onclick="window.saveModalUpdates()"
+          class="flex-1 py-3.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-xs uppercase transition active:scale-[0.98]">
+          Salvar Novos Itens
+        </button>
+        <button type="button" onclick="window.openCheckoutModal()"
+          class="flex-1 py-3.5 px-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-xs uppercase shadow transition active:scale-[0.98]">
+          💰 Encerrar Comanda e Receber
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CLOSED ORDER HISTORY DETAIL ==================== -->
+  <div id="modal-closed-detail" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slateDark border border-borderDark w-full max-w-md max-h-[90dvh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 bg-cardDark border-b border-borderDark flex items-center justify-between shrink-0 gap-2">
+        <div class="min-w-0">
+          <h3 id="closed-detail-title" class="text-base font-extrabold text-white truncate">Comanda Encerrada</h3>
+          <p id="closed-detail-sub" class="text-xs text-slate-400 truncate">--</p>
+        </div>
+        <button type="button" onclick="window.closeClosedDetailModal()" class="w-9 h-9 shrink-0 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">✕</button>
+      </div>
+      <div id="closed-detail-body" class="flex-1 overflow-y-auto p-4"></div>
+      <div class="p-4 bg-cardDark border-t border-borderDark shrink-0" style="padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));">
+        <button type="button" onclick="window.closeClosedDetailModal()"
+          class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-extrabold text-xs uppercase">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CHECKOUT / PAYMENT ==================== -->
+  <div id="modal-checkout" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slateDark border border-borderDark w-full max-w-md max-h-[90dvh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 bg-cardDark border-b border-borderDark flex items-center justify-between shrink-0 gap-2">
+        <div class="min-w-0">
+          <h3 class="text-base font-extrabold text-emerald-400">Fechamento de Conta</h3>
+          <p id="checkout-sub" class="text-xs text-slate-400 truncate">Mesa • Cliente</p>
+        </div>
+        <button type="button" onclick="window.closeCheckoutModal()" class="w-8 h-8 shrink-0 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 space-y-4">
+        <div class="bg-cardDark border border-borderDark rounded-2xl p-4 space-y-2.5 text-sm">
+          <div class="flex justify-between text-slate-300">
+            <span>Subtotal</span>
+            <span id="checkout-subtotal" class="font-mono font-bold text-white">R$ 0,00</span>
+          </div>
+          <label class="flex items-center justify-between gap-2 text-slate-300 cursor-pointer py-1">
+            <span class="flex items-center gap-2">
+              <input id="checkout-fee-toggle" type="checkbox" onchange="window.updateCheckoutCalc()" class="w-4 h-4 accent-emerald-500 rounded" />
+              Taxa de serviço (10% opcional)
+            </span>
+            <span id="checkout-fee-value" class="font-mono font-bold text-amber-400">R$ 0,00</span>
+          </label>
+          <div class="border-t border-borderDark pt-2.5 flex justify-between items-center">
+            <span class="text-xs font-extrabold uppercase text-slate-400">Total a Pagar</span>
+            <span id="checkout-total" class="text-xl font-mono font-extrabold text-emerald-400">R$ 0,00</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="checkout-split" class="block text-[11px] font-semibold text-slate-300 mb-1">Dividir por pessoas</label>
+            <input id="checkout-split" type="number" min="1" value="1" oninput="window.updateCheckoutCalc()"
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono font-bold text-sm text-center" />
+          </div>
+          <div class="flex flex-col justify-end">
+            <div class="px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-center">
+              <span id="checkout-split-value" class="font-mono font-bold text-xs text-amber-300">R$ 0,00 / pessoa</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label for="checkout-method" class="block text-[11px] font-semibold text-slate-300 mb-1">Forma de Pagamento</label>
+          <select id="checkout-method" onchange="window.updateCheckoutCalc()"
+            class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm font-semibold">
+            <option value="Pix">Pix</option>
+            <option value="Cartão">Cartão</option>
+            <option value="Dinheiro">Dinheiro</option>
+          </select>
+        </div>
+
+        <div id="checkout-cash-box" class="hidden bg-cardDark border border-borderDark rounded-2xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="checkout-cash-received" class="text-xs font-semibold text-slate-300">Valor recebido (R$)</label>
+            <input id="checkout-cash-received" type="number" step="0.5" min="0" oninput="window.updateCheckoutCalc()" placeholder="0.00"
+              class="w-28 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-sm text-right" />
+          </div>
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-slate-400">Troco a devolver</span>
+            <span id="checkout-change" class="font-mono font-extrabold text-emerald-400">R$ 0,00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 bg-cardDark border-t border-borderDark shrink-0" style="padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));">
+        <button type="button" onclick="window.confirmCloseOrder()"
+          class="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider shadow-lg transition active:scale-[0.98]">
+          ✅ CONFIRMAR E ENCERRAR COMANDA
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: DOUBLE CONFIRMATION ==================== -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slateDark border border-red-500/50 w-full max-w-md max-h-[90dvh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 bg-cardDark border-b border-borderDark flex items-center justify-between shrink-0">
+        <h3 id="confirm-title" class="text-base font-extrabold text-red-300">Confirmar Ação</h3>
+        <button type="button" onclick="window.closeConfirmModal()" class="w-8 h-8 rounded-full bg-slate-800 text-slate-200 font-bold">✕</button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-5 space-y-3 text-xs text-slate-300 leading-relaxed">
+        <p id="confirm-desc"></p>
+        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-red-950/40 border border-red-500/30 cursor-pointer">
+          <input id="confirm-check" type="checkbox" onchange="window.toggleConfirmBtn()" class="w-4 h-4 mt-0.5 accent-red-500 rounded" />
+          <span class="text-red-200 font-semibold">Confirmo que desejo executar esta ação agora.</span>
+        </label>
+      </div>
+      <div class="p-4 bg-cardDark border-t border-borderDark flex gap-2.5 shrink-0" style="padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));">
+        <button type="button" onclick="window.closeConfirmModal()"
+          class="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs uppercase border border-slate-600">Cancelar</button>
+        <button id="confirm-btn" type="button" disabled onclick="window.executeConfirmAction()"
+          class="flex-1 py-3 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white font-extrabold text-xs uppercase shadow">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN SCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      var LOCAL_KEY = 'comandasmart_pro_v7_local';
+
+      var DEFAULT_USERS = [
+        { id: 'u_gerente', username: 'gerente', password: '1234', name: 'Gerente (Master)', role: 'manager' },
+        { id: 'u_joao', username: 'joao', password: '1234', name: 'João Silva', role: 'staff' },
+        { id: 'u_maria', username: 'maria', password: '1234', name: 'Maria Souza', role: 'staff' },
+      ];
+
+      var DEFAULT_MENU = [
+        { id: 'm1', name: 'Cerveja Amstel 600ml', price: 10.00 },
+        { id: 'm2', name: 'Coca-Cola Lata 350ml', price: 5.00 },
+        { id: 'm3', name: 'Espetinho de Carne', price: 10.00 },
+        { id: 'm4', name: 'Copão de Gin', price: 12.00 },
+        { id: 'm5', name: 'Água Mineral 500ml', price: 3.50 },
+      ];
+
+      var DEFAULT_LOYALTY = {
+        monthlyGoal: 5,
+        monthlyRewardText: '1 Bebida ou Sobremesa Grátis',
+        yearlyGoal: 12,
+        yearlyRewardText: '1 Drink/Porção Especial Grátis',
+        loyaltyResetAt: null,
+      };
+
+      var DEFAULT_GENERAL = {
+        rankingResetAt: null,
+      };
+
+      var state = {
+        users: DEFAULT_USERS.slice(),
+        menu: DEFAULT_MENU.slice(),
+        comandas: [],
+        loyaltyConfig: Object.assign({}, DEFAULT_LOYALTY),
+        generalConfig: Object.assign({}, DEFAULT_GENERAL),
+      };
+
+      var currentUser = null;
+      var draftItems = [];
+      var activeOrderId = null;
+      var pendingAction = null;
+      var currentMesasSubtab = 'abertas';
+      var lastAddedKey = { draft: null, modal: null };
+      var db = null;
+      var useCloud = false;
+      var audioCtx = null;
+      var recognition = null;
+      var isListening = false;
+
+      window.onerror = function (msg) {
+        try { showToast('Aviso: ' + String(msg), 'error'); } catch (e) {}
+        return false;
+      };
+
+      function showToast(msg, type) {
+        var container = document.getElementById('toast-container');
+        if (!container) return;
+        var cls = type === 'error'
+          ? 'bg-red-600/95 text-white border-red-400'
+          : 'bg-emerald-500/95 text-slate-950 border-emerald-300';
+        var el = document.createElement('div');
+        el.className = 'pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs font-extrabold animate-pop ' + cls;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(function () {
+          el.style.opacity = '0';
+          setTimeout(function () { el.remove(); }, 250);
+        }, 3200);
+      }
+
+      function playSound(type) {
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          var now = audioCtx.currentTime;
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          osc.type = type === 'error' ? 'sawtooth' : 'sine';
+          osc.frequency.setValueAtTime(type === 'error' ? 180 : 620, now);
+          osc.frequency.exponentialRampToValueAtTime(type === 'error' ? 140 : 880, now + 0.12);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.2);
+        } catch (e) {}
+      }
+
+      function formatBRL(v) {
+        return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      }
+
+      function norm(s) {
+        return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      }
+
+      function esc(s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function orderSubtotal(o) {
+        return (o.items || []).reduce(function (sum, it) {
+          return sum + Number(it.qty || 0) * Number(it.price || 0);
+        }, 0);
+      }
+
+      function isManager() {
+        return currentUser && (currentUser.role === 'manager' || currentUser.role === 'gerente');
+      }
+
+      function canAccessOrder(o) {
+        if (!currentUser || !o) return false;
+        if (isManager()) return true;
+        var uLogin = norm(currentUser.username);
+        var uName = norm(currentUser.name);
+        return (o.waiterUsername && norm(o.waiterUsername) === uLogin) ||
+               (o.waiterName && norm(o.waiterName) === uName) ||
+               (o.collaboratorName && norm(o.collaboratorName) === uName);
+      }
+
+      function loadLocal() {
+        try {
+          var raw = localStorage.getItem(LOCAL_KEY);
+          if (raw) {
+            var p = JSON.parse(raw);
+            if (Array.isArray(p.users) && p.users.length) state.users = p.users;
+            if (Array.isArray(p.menu) && p.menu.length) state.menu = p.menu;
+            if (Array.isArray(p.comandas)) state.comandas = p.comandas;
+            if (p.loyaltyConfig) state.loyaltyConfig = Object.assign({}, DEFAULT_LOYALTY, p.loyaltyConfig);
+            if (p.generalConfig) state.generalConfig = Object.assign({}, DEFAULT_GENERAL, p.generalConfig);
+          } else {
+            saveLocal();
+          }
+        } catch (e) {
+          state.users = DEFAULT_USERS.slice();
+          state.menu = DEFAULT_MENU.slice();
+        }
+        DEFAULT_USERS.forEach(function (def) {
+          if (!state.users.some(function (u) { return norm(u.username) === norm(def.username); })) {
+            state.users.push(Object.assign({}, def));
+          }
+        });
+      }
+
+      function saveLocal() {
+        try { localStorage.setItem(LOCAL_KEY, JSON.stringify(state)); } catch (e) {}
+      }
+
+      function setConnBadge(mode) {
+        var b1 = document.getElementById('conn-status');
+        var b2 = document.getElementById('conn-status-header');
+        var html = '';
+        if (mode === 'online') {
+          html = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Nuvem Online (Tempo Real)';
+        } else if (mode === 'permission') {
+          html = '<span class="w-2 h-2 rounded-full bg-red-400"></span> Sem permissão (Modo Local)';
+        } else {
+          html = '<span class="w-2 h-2 rounded-full bg-amber-400"></span> Modo Local (Offline)';
+        }
+        if (b1) b1.innerHTML = html;
+        if (b2) b2.innerHTML = html;
+      }
+
+      function initFirebase() {
+        var settled = false;
+        var timer = setTimeout(function () {
+          if (!settled) {
+            settled = true;
+            useCloud = false;
+            setConnBadge('local');
+          }
+        }, 2000);
+
+        try {
+          if (typeof firebase === 'undefined' || !firebase.initializeApp || !firebase.firestore) {
+            clearTimeout(timer);
+            settled = true;
+            setConnBadge('local');
+            return;
+          }
+
+          var firebaseConfig = {
+            apiKey: 'AIzaSyBBKCvIZb_ZiCZrFeqD9_nKlhuzLrUFmiY',
+            authDomain: 'comandasmart-7fe44.firebaseapp.com',
+            projectId: 'comandasmart-7fe44',
+            storageBucket: 'comandasmart-7fe44.firebasestorage.app',
+            messagingSenderId: '222854840805',
+            appId: '1:222854840805:web:dab9533fe136370820ef0c'
+          };
+
+          if (!firebase.apps || !firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+          }
+          db = firebase.firestore();
+
+          var onOk = function () {
+            settled = true;
+            clearTimeout(timer);
+            useCloud = true;
+            setConnBadge('online');
+          };
+
+          var onErr = function (err) {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+            }
+            useCloud = false;
+            if (err && (err.code === 'permission-denied' || String(err.message || '').toLowerCase().indexOf('permission') >= 0)) {
+              setConnBadge('permission');
+            } else {
+              setConnBadge('local');
+            }
+          };
+
+          window.addEventListener('online', function () {
+            if (db) db.collection('comandas').limit(1).get().then(onOk).catch(function () { setConnBadge('local'); });
+          });
+          window.addEventListener('offline', function () {
+            useCloud = false;
+            setConnBadge('local');
+          });
+
+          db.collection('comandas').onSnapshot(function (snap) {
+            onOk();
+            state.comandas = snap.docs.map(function (d) { return Object.assign({ id: String(d.id) }, d.data()); });
+            saveLocal();
+            refreshAll();
+          }, onErr);
+
+          db.collection('usuarios').onSnapshot(function (snap) {
+            onOk();
+            if (!snap.empty) {
+              state.users = snap.docs.map(function (d) { return Object.assign({ id: String(d.id) }, d.data()); });
+              saveLocal();
+              renderUsersManage();
+            }
+          }, onErr);
+
+          db.collection('cardapio').onSnapshot(function (snap) {
+            onOk();
+            if (!snap.empty) {
+              state.menu = snap.docs.map(function (d) { return Object.assign({ id: String(d.id) }, d.data()); });
+              saveLocal();
+              renderQuickMenus();
+              renderMenuManage();
+            }
+          }, onErr);
+
+          db.collection('configuracoes').doc('fidelidade').onSnapshot(function (snap) {
+            onOk();
+            if (snap.exists) {
+              state.loyaltyConfig = Object.assign({}, DEFAULT_LOYALTY, snap.data());
+              saveLocal();
+              syncLoyaltyInputs();
+              renderLoyalty();
+            }
+          }, onErr);
+
+          db.collection('configuracoes').doc('geral').onSnapshot(function (snap) {
+            onOk();
+            if (snap.exists) {
+              state.generalConfig = Object.assign({}, DEFAULT_GENERAL, snap.data());
+              saveLocal();
+              renderRanking();
+            }
+          }, onErr);
+        } catch (e) {
+          clearTimeout(timer);
+          settled = true;
+          useCloud = false;
+          setConnBadge('local');
+        }
+      }
+
+      function persistDoc(col, id, data) {
+        saveLocal();
+        if (useCloud && db) {
+          try { db.collection(col).doc(String(id)).set(data).catch(function () {}); } catch (e) {}
+        }
+      }
+
+      function deleteDoc(col, id) {
+        saveLocal();
+        if (useCloud && db) {
+          try { db.collection(col).doc(String(id)).delete().catch(function () {}); } catch (e) {}
+        }
+      }
+
+      // ==================== SHARED RECEIPT RENDERER ====================
+      function buildReceiptHTML(opts) {
+        var items = opts.items || [];
+        var editable = !!opts.editable;
+        var showRemove = !!opts.showRemove;
+        var target = opts.target || 'draft';
+        var highlightKey = opts.highlightKey || null;
+        var subtotal = items.reduce(function (s, i) { return s + Number(i.qty || 0) * Number(i.price || 0); }, 0);
+        var count = items.reduce(function (s, i) { return s + Number(i.qty || 0); }, 0);
+        var fee = Number(opts.serviceFee || 0);
+        var total = opts.finalTotal != null ? Number(opts.finalTotal) : (subtotal + fee);
+
+        var rowsHtml = '';
+        if (!items.length) {
+          rowsHtml = '<div class="text-center text-slate-500 py-3 text-[10px]">Nenhum item lançado na notinha.</div>';
+        } else {
+          rowsHtml = items.map(function (it, idx) {
+            var lineTotal = Number(it.qty || 0) * Number(it.price || 0);
+            var itemKey = norm(it.name) + '|' + Number(it.price);
+            var hiClass = (highlightKey && highlightKey === itemKey) ? ' receipt-item-highlight' : '';
+            var qtyCell = editable
+              ? '<div class="col-span-2 flex items-center justify-center gap-0.5">' +
+                  '<button type="button" onclick="window.receiptQty(\'' + target + '\',' + idx + ',-1)" class="w-4 h-4 rounded bg-slate-200 hover:bg-slate-300 text-slate-900 font-extrabold leading-none">-</button>' +
+                  '<span class="font-bold px-0.5">' + it.qty + '</span>' +
+                  '<button type="button" onclick="window.receiptQty(\'' + target + '\',' + idx + ',1)" class="w-4 h-4 rounded bg-slate-200 hover:bg-slate-300 text-slate-900 font-extrabold leading-none">+</button>' +
+                '</div>'
+              : '<div class="col-span-2 text-center font-bold">' + it.qty + '</div>';
+
+            var delCell = showRemove
+              ? '<div class="col-span-1 text-right"><button type="button" onclick="window.receiptRemove(\'' + target + '\',' + idx + ')" class="text-red-600 hover:text-red-800 font-extrabold px-0.5" title="Remover item">✕</button></div>'
+              : '<div class="col-span-1 text-right text-slate-400">·</div>';
+
+            return '<div id="receipt-row-' + target + '-' + idx + '" class="grid grid-cols-12 items-center gap-1 py-1.5 px-1 text-[10px] text-slate-900' + hiClass + '">' +
+              '<div class="col-span-6 min-w-0 leading-tight">' +
+                '<div class="font-bold truncate">' + esc(it.name) + '</div>' +
+                '<div class="text-[9px] text-slate-500">' + formatBRL(it.price) + ' un.</div>' +
+              '</div>' +
+              qtyCell +
+              '<div class="col-span-3 text-right font-extrabold">' + formatBRL(lineTotal) + '</div>' +
+              delCell +
+            '</div>';
+          }).join('');
+        }
+
+        var extraSummary = '';
+        if (opts.showBreakdown) {
+          extraSummary +=
+            '<div class="flex justify-between text-[11px] text-slate-700"><span>SUBTOTAL</span><span class="font-bold">' + formatBRL(subtotal) + '</span></div>' +
+            '<div class="flex justify-between text-[11px] text-slate-700"><span>TAXA 10%</span><span class="font-bold">' + formatBRL(fee) + '</span></div>';
+          if (opts.paymentMethod) {
+            extraSummary += '<div class="flex justify-between text-[10px] text-slate-600"><span>PAGAMENTO</span><span class="font-bold">' + esc(opts.paymentMethod) + '</span></div>';
+          }
+        }
+
+        return '<div class="receipt-paper px-4 pt-4 pb-3 space-y-2.5 text-xs">' +
+          '<div class="text-center space-y-0.5">' +
+            '<div class="text-[11px] font-extrabold tracking-widest uppercase text-slate-900">COMANDASMART PRO</div>' +
+            '<div class="text-[10px] text-slate-600">' + esc(opts.subtitle || 'CONFERÊNCIA DE PEDIDO • CUPOM NÃO FISCAL') + '</div>' +
+          '</div>' +
+          '<div class="receipt-dash pt-2 space-y-1 text-[10px] text-slate-700">' +
+            '<div class="flex justify-between gap-2">' +
+              '<span>MESA: <strong class="text-slate-950">' + esc(opts.table || '--') + '</strong></span>' +
+              '<span>' + esc(opts.dateStr || '--/-- --:--') + '</span>' +
+            '</div>' +
+            '<div class="flex justify-between gap-2">' +
+              '<span class="truncate">CLIENTE: <strong class="text-slate-950">' + esc(opts.customer || '--') + '</strong></span>' +
+              '<span class="truncate shrink-0">OP: <strong class="text-slate-950">' + esc(opts.operator || '--') + '</strong></span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="receipt-dash pt-2">' +
+            '<div class="grid grid-cols-12 text-[9px] font-extrabold text-slate-600 pb-1 border-b border-slate-300">' +
+              '<span class="col-span-6">ITEM</span>' +
+              '<span class="col-span-2 text-center">QTD</span>' +
+              '<span class="col-span-3 text-right">TOTAL</span>' +
+              '<span class="col-span-1 text-right">×</span>' +
+            '</div>' +
+            '<div class="divide-y divide-dashed divide-slate-300 py-1">' + rowsHtml + '</div>' +
+          '</div>' +
+          '<div class="receipt-dash pt-2 space-y-1">' +
+            '<div class="flex justify-between text-[11px] text-slate-700"><span>QTD. DE ITENS</span><span class="font-extrabold">' + count + '</span></div>' +
+            extraSummary +
+            '<div class="flex justify-between text-sm font-extrabold text-slate-950 pt-1 border-t border-slate-900">' +
+              '<span>' + esc(opts.totalLabel || 'TOTAL GERAL') + '</span>' +
+              '<span>' + formatBRL(total) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="text-center text-[9px] text-slate-500 pt-1">*** OBRIGADO PELA PREFERÊNCIA ***</div>' +
+        '</div>' +
+        '<div class="receipt-saw bg-slateDark"></div>';
+      }
+
+      function revealAddedItem(target, items) {
+        var key = lastAddedKey[target];
+        if (!key) return;
+        var idx = -1;
+        for (var i = items.length - 1; i >= 0; i--) {
+          if (norm(items[i].name) + '|' + Number(items[i].price) === key) {
+            idx = i;
+            break;
+          }
+        }
+        if (idx < 0) return;
+        var row = document.getElementById('receipt-row-' + target + '-' + idx);
+        if (row && row.scrollIntoView) {
+          row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+
+      window.receiptQty = function (target, idx, delta) {
+        if (target === 'draft') {
+          if (!draftItems[idx]) return;
+          draftItems[idx].qty += delta;
+          if (draftItems[idx].qty <= 0) draftItems.splice(idx, 1);
+          renderDraft();
+        } else if (target === 'modal' && activeOrderId) {
+          var o = state.comandas.find(function (c) { return String(c.id) === String(activeOrderId); });
+          if (!o || !canAccessOrder(o) || !o.items || !o.items[idx]) return;
+          o.items[idx].qty += delta;
+          if (o.items[idx].qty <= 0) o.items.splice(idx, 1);
+          persistDoc('comandas', o.id, o);
+          renderModalReceipt(o);
+          renderTables();
+        }
+      };
+
+      window.receiptRemove = function (target, idx) {
+        if (target === 'draft') {
+          if (!draftItems[idx]) return;
+          draftItems.splice(idx, 1);
+          renderDraft();
+        } else if (target === 'modal' && activeOrderId) {
+          var o = state.comandas.find(function (c) { return String(c.id) === String(activeOrderId); });
+          if (!o || !canAccessOrder(o) || !o.items || !o.items[idx]) return;
+          o.items.splice(idx, 1);
+          persistDoc('comandas', o.id, o);
+          renderModalReceipt(o);
+          renderTables();
+        }
+      };
+
+      // ==================== AUTH & NAVIGATION ====================
+      window.handleLoginSubmit = function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        var u = document.getElementById('login-user').value.trim().toLowerCase();
+        var p = document.getElementById('login-pass').value.trim();
+        doLogin(u, p);
+      };
+
+      window.quickLogin = function (u, p) {
+        document.getElementById('login-user').value = u;
+        document.getElementById('login-pass').value = p;
+        doLogin(u, p);
+      };
+
+      function doLogin(username, password) {
+        var found = state.users.find(function (x) {
+          return String(x.username || '').toLowerCase() === username && String(x.password || '') === password;
+        });
+        if (!found) {
+          playSound('error');
+          showToast('Usuário ou senha inválidos!', 'error');
+          return;
+        }
+        currentUser = found;
+        playSound('success');
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('app-shell').classList.remove('hidden');
+        document.getElementById('bottom-nav').classList.remove('hidden');
+
+        var mgr = isManager();
+        document.getElementById('header-user-name').textContent = currentUser.name;
+        var badge = document.getElementById('header-role-badge');
+        badge.textContent = mgr ? 'MANAGER' : 'STAFF';
+        badge.className = mgr
+          ? 'shrink-0 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40'
+          : 'shrink-0 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+
+        document.getElementById('mesas-scope-info').textContent = mgr
+          ? 'Visão Gerente: todas as comandas da equipe.'
+          : 'Visão Staff: apenas suas próprias comandas.';
+
+        var gestaoBtn = document.getElementById('nav-btn-gestao');
+        gestaoBtn.classList.toggle('hidden', !mgr);
+        document.getElementById('bottom-nav-grid').className = mgr
+          ? 'max-w-3xl mx-auto grid grid-cols-5 gap-1 items-stretch'
+          : 'max-w-3xl mx-auto grid grid-cols-4 gap-1 items-stretch';
+
+        document.getElementById('btn-reset-ranking-tab').classList.toggle('hidden', !mgr);
+        document.getElementById('btn-reset-loyalty-tab').classList.toggle('hidden', !mgr);
+        document.getElementById('loyalty-editor-card').classList.toggle('hidden', !mgr);
+
+        syncLoyaltyInputs();
+        renderQuickMenus();
+        renderDraft();
+        refreshAll();
+        window.switchTab('nova');
+      }
+
+      window.logout = function () {
+        currentUser = null;
+        document.getElementById('app-shell').classList.add('hidden');
+        document.getElementById('bottom-nav').classList.add('hidden');
+        document.getElementById('login-screen').classList.remove('hidden');
+        document.getElementById('login-pass').value = '';
+      };
+
+      window.switchTab = function (tab) {
+        if (tab === 'gestao' && !isManager()) {
+          showToast('Acesso restrito ao Gerente!', 'error');
+          return;
+        }
+        ['nova', 'mesas', 'ranking', 'fidelidade', 'gestao'].forEach(function (t) {
+          var v = document.getElementById('view-' + t);
+          if (v) v.classList.toggle('hidden', t !== tab);
+        });
+        document.querySelectorAll('.nav-btn').forEach(function (btn) {
+          var act = btn.getAttribute('data-tab') === tab;
+          btn.classList.toggle('text-emerald-400', act);
+          btn.classList.toggle('bg-emerald-500/10', act);
+          btn.classList.toggle('text-slate-400', !act);
+        });
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        if (tab === 'nova') { renderQuickMenus(); renderDraft(); updateLoyaltyDatalist(); }
+        if (tab === 'mesas') renderTables();
+        if (tab === 'ranking') renderRanking();
+        if (tab === 'fidelidade') renderLoyalty();
+        if (tab === 'gestao') { renderUsersManage(); renderMenuManage(); syncLoyaltyInputs(); }
+      };
+
+      window.switchMesasSubtab = function (sub) {
+        currentMesasSubtab = sub;
+        var bA = document.getElementById('subtab-abertas');
+        var bF = document.getElementById('subtab-fechadas');
+        var gA = document.getElementById('open-tables-grid');
+        var lF = document.getElementById('closed-tables-list');
+        if (sub === 'abertas') {
+          bA.className = 'flex-1 py-2 rounded-lg text-xs font-extrabold bg-emerald-500/20 text-emerald-300 transition';
+          bF.className = 'flex-1 py-2 rounded-lg text-xs font-extrabold text-slate-400 hover:text-white transition';
+          gA.classList.remove('hidden');
+          lF.classList.add('hidden');
+        } else {
+          bF.className = 'flex-1 py-2 rounded-lg text-xs font-extrabold bg-amber-500/20 text-amber-300 transition';
+          bA.className = 'flex-1 py-2 rounded-lg text-xs font-extrabold text-slate-400 hover:text-white transition';
+          lF.classList.remove('hidden');
+          gA.classList.add('hidden');
+        }
+      };
+
+      function refreshAll() {
+        if (!currentUser) return;
+        updateLoyaltyDatalist();
+        renderTables();
+        renderRanking();
+        renderLoyalty();
+        renderUsersManage();
+        renderMenuManage();
+        if (activeOrderId) {
+          var o = state.comandas.find(function (c) { return String(c.id) === String(activeOrderId); });
+          if (o && canAccessOrder(o)) renderModalReceipt(o);
+        }
+      }
+
+      // ==================== LOYALTY LOOKUP ====================
+      function getLoyaltyStatsMap() {
+        var cfg = state.loyaltyConfig || DEFAULT_LOYALTY;
+        var resetMs = cfg.loyaltyResetAt ? new Date(cfg.loyaltyResetAt).getTime() : 0;
+        var now = new Date();
+        var map = {};
+        state.comandas.forEach(function (o) {
+          if (o.status !== 'fechada' && o.status !== 'closed') return;
+          var d = new Date(o.closedAt || o.openedAt);
+          if (resetMs && d.getTime() <= resetMs) return;
+          var key = norm(o.customer);
+          if (!key) return;
+          if (!map[key]) map[key] = { name: o.customer, phone: o.phone || '', month: 0, year: 0, spent: 0 };
+          if (o.phone && !map[key].phone) map[key].phone = o.phone;
+          if (d.getFullYear() === now.getFullYear()) {
+            map[key].year += 1;
+            if (d.getMonth() === now.getMonth()) map[key].month += 1;
+          }
+          map[key].spent += Number(o.finalTotal || orderSubtotal(o));
+        });
+        return map;
+      }
+
+      function updateLoyaltyDatalist() {
+        var dl = document.getElementById('loyalty-clients-datalist');
+        if (!dl) return;
+        var map = getLoyaltyStatsMap();
+        dl.innerHTML = Object.values(map).map(function (c) {
+          return '<option value="' + esc(c.name) + '"></option>';
+        }).join('');
+      }
+
+      window.onLoyaltyClientInput = function () {
+        var name = document.getElementById('new-client').value.trim();
+        var badge = document.getElementById('loyalty-lookup-badge');
+        if (!badge) return;
+        var map = getLoyaltyStatsMap();
+        var c = map[norm(name)];
+        if (!c) {
+          badge.classList.add('hidden');
+          return;
+        }
+        var cfg = state.loyaltyConfig || DEFAULT_LOYALTY;
+        var mGoal = Math.max(1, parseInt(cfg.monthlyGoal, 10) || 5);
+        var yGoal = Math.max(1, parseInt(cfg.yearlyGoal, 10) || 12);
+        var phoneInp = document.getElementById('new-phone');
+        if (phoneInp && !phoneInp.value && c.phone) phoneInp.value = c.phone;
+        badge.classList.remove('hidden');
+        badge.textContent = '⭐ Cliente fidelidade: ' + c.month + '/' + mGoal + ' visitas no mês • ' + c.year + '/' + yGoal + ' no ano • ' + formatBRL(c.spent);
+      };
+
+      // ==================== MESAS & CLOSED DETAIL ====================
+      function renderTables() {
+        var accessible = state.comandas.filter(canAccessOrder);
+        var open = accessible.filter(function (c) { return c.status === 'aberta' || c.status === 'open'; });
+        var closed = accessible.filter(function (c) { return c.status === 'fechada' || c.status === 'closed'; }).slice().reverse();
+
+        document.getElementById('count-abertas').textContent = open.length;
+        document.getElementById('count-fechadas').textContent = closed.length;
+        var badge = document.getElementById('badge-mesas');
+        if (badge) {
+          badge.textContent = open.length;
+          badge.classList.toggle('hidden', open.length === 0);
+        }
+
+        var grid = document.getElementById('open-tables-grid');
+        if (!open.length) {
+          grid.innerHTML = '<div class="col-span-full bg-cardDark border border-dashed border-borderDark rounded-2xl p-8 text-center text-xs text-slate-400">Nenhuma mesa aberta no momento.</div>';
+        } else {
+          grid.innerHTML = open.map(function (o) {
+            var total = orderSubtotal(o);
+            var qty = (o.items || []).reduce(function (s, i) { return s + Number(i.qty || 0); }, 0);
+            return '<div class="bg-cardDark border border-borderDark rounded-2xl p-4 shadow-lg flex flex-col gap-3">' +
+              '<div class="flex items-center justify-between gap-2">' +
+                '<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono font-extrabold text-sm">Mesa ' + esc(o.table) + '</span>' +
+                '<span class="text-xs text-slate-400">' + qty + ' item(ns)</span>' +
+              '</div>' +
+              '<div>' +
+                '<div class="text-base font-extrabold text-white truncate">' + esc(o.customer) + '</div>' +
+                '<div class="text-xs text-amber-300 font-semibold truncate">👤 ' + esc(o.waiterName || o.collaboratorName || '--') + '</div>' +
+              '</div>' +
+              '<div class="flex items-center justify-between pt-2 border-t border-borderDark">' +
+                '<span class="text-xs text-slate-400">Total parcial</span>' +
+                '<span class="text-lg font-mono font-extrabold text-emerald-400">' + formatBRL(total) + '</span>' +
+              '</div>' +
+              '<div class="grid grid-cols-2 gap-2">' +
+                '<button type="button" onclick="window.openTableModal(\'' + String(o.id) + '\')" class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-[11px] font-extrabold transition active:scale-95">🧾 Cupom / Itens</button>' +
+                '<button type="button" onclick="window.openCheckoutDirect(\'' + String(o.id) + '\')" class="py-2.5 px-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 text-[11px] font-extrabold shadow transition active:scale-95">💰 Encerrar Conta</button>' +
+              '</div>' +
+            '</div>';
+          }).join('');
+        }
+
+        var hist = document.getElementById('closed-tables-list');
+        if (!closed.length) {
+          hist.innerHTML = '<div class="bg-cardDark border border-dashed border-borderDark rounded-2xl p-8 text-center text-xs text-slate-400">Nenhuma comanda fechada no histórico.</div>';
+        } else {
+          hist.innerHTML = closed.map(function (o) {
+            return '<button type="button" onclick="window.openClosedDetailModal(\'' + String(o.id) + '\')" class="w-full text-left bg-cardDark hover:bg-slate-800/80 border border-borderDark rounded-2xl p-3.5 flex items-center justify-between gap-2 text-xs transition active:scale-[0.99]">' +
+              '<div class="min-w-0">' +
+                '<div class="font-extrabold text-white truncate">Mesa ' + esc(o.table) + ' • ' + esc(o.customer) + '</div>' +
+                '<div class="text-[10px] text-slate-400 mt-0.5 truncate">' + esc(o.paymentMethod || 'Pix') + ' • 👤 ' + esc(o.waiterName || o.collaboratorName || '--') + '</div>' +
+              '</div>' +
+              '<span class="font-mono font-extrabold text-emerald-400 text-sm shrink-0">' + formatBRL(o.finalTotal || orderSubtotal(o)) + '</span>' +
+            '</button>';
+          }).join('');
+        }
+      }
+
+      window.openClosedDetailModal = function (id) {
+        var o = state.comandas.find(function (c) { return String(c.id) === String(id); });
+        if (!o || !canAccessOrder(o)) return;
+        document.getElementById('closed-detail-title').textContent = 'Mesa ' + o.table + ' • ' + o.customer;
+        document.getElementById('closed-detail-sub').textContent = 'Atendente: ' + (o.waiterName || '--') + ' • ' + (o.paymentMethod || 'Pix');
+        var d = new Date(o.closedAt || o.openedAt);
+        var dateStr = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' +
+          d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('closed-detail-body').innerHTML = buildReceiptHTML({
+          subtitle: 'COMANDA ENCERRADA • CUPOM FISCAL',
+          table: o.table,
+          customer: o.customer,
+          operator: o.waiterName || o.collaboratorName || '--',
+          dateStr: dateStr,
+          items: o.items || [],
+          editable: false,
+          showRemove: false,
+          showBreakdown: true,
+          serviceFee: o.serviceFee || 0,
+          paymentMethod: o.paymentMethod || 'Pix',
+          finalTotal: o.finalTotal != null ? o.finalTotal : orderSubtotal(o),
+          totalLabel: 'TOTAL PAGO',
+        });
+        document.getElementById('modal-closed-detail').classList.remove('hidden');
+      };
+
+      window.closeClosedDetailModal = function () {
+        document.getElementById('modal-closed-detail').classList.add('hidden');
+      };
+
+      // ==================== MENU & SMART VOICE/TEXT PARSER ====================
+      function renderQuickMenus() {
+        var html = state.menu.map(function (m) {
+          return '<button type="button" onclick="window.addMenuItemTo(\'' + String(m.id) + '\',\'__TARGET__\')" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left">' +
+            '<div class="text-[11px] font-bold text-white whitespace-nowrap">' + esc(m.name) + '</div>' +
+            '<div class="text-[10px] font-mono text-emerald-400 font-bold">' + formatBRL(m.price) + '</div></button>';
+        }).join('');
+        var el1 = document.getElementById('menu-quick-nova');
+        var el2 = document.getElementById('menu-quick-modal');
+        if (el1) el1.innerHTML = html.replace(/__TARGET__/g, 'nova');
+        if (el2) el2.innerHTML = html.replace(/__TARGET__/g, 'modal');
+      }
+
+      window.addMenuItemTo = function (menuId, target) {
+        var m = state.menu.find(function (x) { return String(x.id) === String(menuId); });
+        if (!m) return;
+        pushItem({ name: m.name, qty: 1, price: Number(m.price || 0) }, target);
+      };
+
+      window.addManualItem = function () {
+        var name = document.getElementById('manual-name').value.trim();
+        var price = parseFloat(document.getElementById('manual-price').value);
+        if (!name || isNaN(price) || price < 0) {
+          playSound('error');
+          showToast('Informe nome e preço do item!', 'error');
+          return;
+        }
+        pushItem({ name: name, qty: 1, price: price }, 'nova');
+        document.getElementById('manual-name').value = '';
+        document.getElementById('manual-price').value = '';
+      };
+
+      function pushItem(item, target) {
+        var key = norm(item.name) + '|' + Number(item.price);
+        if (target === 'nova') {
+          var ex = draftItems.find(function (i) { return norm(i.name) === norm(item.name) && Number(i.price) === Number(item.price); });
+          if (ex) ex.qty += item.qty; else draftItems.push(Object.assign({}, item));
+          lastAddedKey.draft = key;
+          renderDraft();
+          revealAddedItem('draft', draftItems);
+        } else if (target === 'modal' && activeOrderId) {
+          var o = state.comandas.find(function (c) { return String(c.id) === String(activeOrderId); });
+          if (!o || !canAccessOrder(o)) return;
+          o.items = Array.isArray(o.items) ? o.items : [];
+          var ex2 = o.items.find(function (i) { return norm(i.name) === norm(item.name) && Number(i.price) === Number(item.price); });
+          if (ex2) ex2.qty += item.qty; else o.items.push(Object.assign({}, item));
+          lastAddedKey.modal = key;
+          persistDoc('comandas', o.id, o);
+          renderModalReceipt(o);
+          revealAddedItem('modal', o.items);
+          renderTables();
+        }
+        playSound('success');
+      }
+
+      function autoRegisterMenuProduct(name, price) {
+        var nKey = norm(name);
+        var existing = state.menu.find(function (m) { return norm(m.name) === nKey; });
+        if (existing) {
+          if (price > 0 && Number(existing.price) !== Number(price)) {
+            existing.price = price;
+            persistDoc('cardapio', existing.id, existing);
+          }
+          return existing;
+        }
+        var newItem = { id: 'm_' + Date.now() + '_' + Math.floor(Math.random() * 1000), name: name, price: price > 0 ? price : 0 };
+        state.menu.push(newItem);
+        persistDoc('cardapio', newItem.id, newItem);
+        renderQuickMenus();
+        renderMenuManage();
+        return newItem;
+      }
+
+      function parseVoiceSegment(segment) {
+        var text = String(segment || '').trim();
+        if (!text) return null;
+
+        var wordQtyMap = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, três: 3, quatro: 4, cinco: 5, seis: 6 };
+        var qty = 1;
+        var qtyMatch = text.match(/^(\d+)\s+(.+)/);
+        if (qtyMatch) {
+          qty = Math.max(1, parseInt(qtyMatch[1], 10) || 1);
+          text = qtyMatch[2].trim();
+        } else {
+          var firstWord = norm(text.split(/\s+/)[0]);
+          if (wordQtyMap[firstWord]) {
+            qty = wordQtyMap[firstWord];
+            text = text.replace(/^\S+\s+/, '').trim();
+          }
+        }
+
+        var price = 0;
+        var priceMatch = text.match(/(?:por|r\$|reais|real|valor|a)\s*(\d+(?:[.,]\d{1,2})?)\s*$/i);
+        if (priceMatch) {
+          price = parseFloat(priceMatch[1].replace(',', '.')) || 0;
+          text = text.replace(priceMatch[0], '').trim();
+        } else {
+          var trailingNum = text.match(/\s+(\d+(?:[.,]\d{1,2})?)\s*(?:reais|real|r\$)?$/i);
+          if (trailingNum) {
+            price = parseFloat(trailingNum[1].replace(',', '.')) || 0;
+            text = text.replace(trailingNum[0], '').trim();
+          }
+        }
+
+        var volumeLabel = '';
+        var litersMatch = text.match(/(\d+(?:[.,]\d+)?)\s*(?:l|litros?|litro)\b/i);
+        if (litersMatch) {
+          var liters = parseFloat(litersMatch[1].replace(',', '.')) || 1;
+          volumeLabel = Math.round(liters * 1000) + 'ml';
+          text = text.replace(litersMatch[0], ' ').trim();
+        } else {
+          var mlMatch = text.match(/(\d+)\s*(?:ml|mls|mililitros?)\b/i);
+          if (mlMatch) {
+            volumeLabel = parseInt(mlMatch[1], 10) + 'ml';
+            text = text.replace(mlMatch[0], ' ').trim();
+          }
+        }
+
+        text = text.replace(/\s+/g, ' ').trim();
+        if (!text) return null;
+
+        var matched = null;
+        if (!volumeLabel) {
+          matched = state.menu.find(function (m) {
+            var mn = norm(m.name);
+            var tn = norm(text);
+            return mn.indexOf(tn) >= 0 || tn.indexOf(mn.split(' ')[0]) >= 0;
+          });
+        }
+
+        var finalName = '';
+        var finalPrice = price;
+        var registeredNew = false;
+
+        if (matched && !volumeLabel && price === 0) {
+          finalName = matched.name;
+          finalPrice = Number(matched.price || 0);
+        } else {
+          var baseName = matched && !volumeLabel ? matched.name : text.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+          finalName = volumeLabel ? (baseName + ' ' + volumeLabel) : baseName;
+          if (finalPrice === 0 && matched) finalPrice = Number(matched.price || 0);
+          var wasInMenu = state.menu.some(function (m) { return norm(m.name) === norm(finalName); });
+          autoRegisterMenuProduct(finalName, finalPrice);
+          registeredNew = !wasInMenu;
+        }
+
+        return { name: finalName, qty: qty, price: finalPrice, registeredNew: registeredNew };
+      }
+
+      window.parseAndAddItems = function (target) {
+        var el = document.getElementById(target === 'nova' ? 'new-voice-text' : 'modal-voice-text');
+        var raw = el ? el.value.trim() : '';
+        if (!raw) {
+          playSound('error');
+          showToast('Digite ou dite um pedido!', 'error');
+          return;
+        }
+        var parts = raw.split(/,|;|\be\b/gi).map(function (s) { return s.trim(); }).filter(Boolean);
+        var addedQty = 0;
+        var newCatalogCount = 0;
+
+        parts.forEach(function (p) {
+          var parsed = parseVoiceSegment(p);
+          if (!parsed) return;
+          pushItem({ name: parsed.name, qty: parsed.qty, price: parsed.price }, target);
+          addedQty += parsed.qty;
+          if (parsed.registeredNew) newCatalogCount += 1;
+        });
+
+        el.value = '';
+        if (newCatalogCount > 0) {
+          showToast(addedQty + ' item(ns) adicionado(s) • ' + newCatalogCount + ' novo(s) cadastrado(s) no cardápio!', 'success');
+        } else {
+          showToast(addedQty + ' item(ns) adicionado(s)!', 'success');
+        }
+      };
+
+      window.toggleVoice = function (target) {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        var statusEl = document.getElementById('voice-status-nova');
+        if (!SR) {
+          playSound('error');
+          if (statusEl) statusEl.textContent = 'Voz indisponível neste navegador; digite o pedido.';
+          showToast('Voz não suportada neste navegador.', 'error');
+          return;
+        }
+        if (isListening && recognition) { recognition.stop(); return; }
+        recognition = new SR();
+        recognition.lang = 'pt-BR';
+        recognition.interimResults = true;
+        var btn = document.getElementById(target === 'nova' ? 'btn-mic-nova' : 'btn-mic-modal');
+        var inp = document.getElementById(target === 'nova' ? 'new-voice-text' : 'modal-voice-text');
+        recognition.onstart = function () {
+          isListening = true;
+          if (btn) btn.classList.add('mic-listening');
+          if (statusEl) statusEl.textContent = 'Ouvindo em pt-BR...';
+        };
+        recognition.onresult = function (ev) {
+          var txt = '';
+          for (var i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
+          if (inp) inp.value = txt;
+        };
+        recognition.onerror = function () {
+          if (statusEl) statusEl.textContent = 'Falha no microfone; use o campo de texto.';
+        };
+        recognition.onend = function () {
+          isListening = false;
+          if (btn) btn.classList.remove('mic-listening');
+          if (statusEl) statusEl.textContent = 'Ditado pt-BR pronto (auto-cadastra itens novos com ML e valor).';
+        };
+        recognition.start();
+      };
+
+      window.updateReceiptMeta = function () {
+        renderDraft();
+      };
+
+      function renderDraft() {
+        var el = document.getElementById('draft-receipt-container');
+        if (!el) return;
+        var tbl = (document.getElementById('new-table') && document.getElementById('new-table').value.trim()) || '--';
+        var cli = (document.getElementById('new-client') && document.getElementById('new-client').value.trim()) || '--';
+        var now = new Date();
+        var dateStr = now.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' +
+          now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+        el.innerHTML = buildReceiptHTML({
+          subtitle: 'CONFERÊNCIA DE PEDIDO • CUPOM NÃO FISCAL',
+          table: tbl,
+          customer: cli,
+          operator: (currentUser && currentUser.name) || '--',
+          dateStr: dateStr,
+          items: draftItems,
+          editable: true,
+          showRemove: true,
+          target: 'draft',
+          highlightKey: lastAddedKey.draft,
+          totalLabel: 'TOTAL GERAL',
+        });
+      }
+
+      window.clearNewOrder = function () {
+        document.getElementById('new-table').value = '';
+        document.getElementById('new-client').value = '';
+        document.getElementById('new-phone').value = '';
+        document.getElementById('new-voice-text').value = '';
+        var b = document.getElementById('loyalty-lookup-badge');
+        if (b) b.classList.add('hidden');
+        draftItems = [];
+        lastAddedKey.draft = null;
+        renderDraft();
+      };
+
+      window.saveNewOrder = function () {
+        var table = document.getElementById('new-table').value.trim();
+        var client = document.getElementById('new-client').value.trim();
+        var phone = document.getElementById('new-phone').value.trim();
+        if (!table || !client) {
+          playSound('error');
+          showToast('Informe a mesa e o nome do cliente!', 'error');
+          return;
+        }
+        if (!draftItems.length) {
+          playSound('error');
+          showToast('Adicione pelo menos 1 item!', 'error');
+          return;
+        }
+        var order = {
+          id: 'ord_' + Date.now(),
+          table: table,
+          customer: client,
+          phone: phone,
+          waiterUsername: currentUser.username,
+          waiterName: currentUser.name,
+          collaboratorName: currentUser.name,
+          items: draftItems.slice(),
+          status: 'aberta',
+          openedAt: new Date().toISOString(),
+        };
+        state.comandas.push(order);
+        persistDoc('comandas', order.id, order);
+        playSound('success');
+        showToast('Comanda Mesa ' + table + ' aberta!', 'success');
+        window.clearNewOrder();
+        window.switchTab('mesas');
+        window.switchMesasSubtab('abertas');
+        refreshAll();
+      };
+
+      // ==================== MODAL DETALHES & CHECKOUT ====================
+      window.openTableModal = function (id) {
+        var o = state.comandas.find(function (c) { return String(c.id) === String(id); });
+        if (!o) return;
+        if (!canAccessOrder(o)) {
+          showToast('Você só pode acessar suas próprias comandas.', 'error');
+          return;
+        }
+        activeOrderId = String(o.id);
+        lastAddedKey.modal = null;
+        document.getElementById('modal-table-title').textContent = 'Mesa ' + o.table;
+        document.getElementById('modal-table-sub').textContent = o.customer + ' • ' + (o.waiterName || o.collaboratorName || '--');
+        renderQuickMenus();
+        renderModalReceipt(o);
+        document.getElementById('modal-table').classList.remove('hidden');
+      };
+
+      window.closeTableModal = function () {
+        document.getElementById('modal-table').classList.add('hidden');
+        activeOrderId = null;
+      };
+
+      window.saveModalUpdates = function () {
+        playSound('success');
+        showToast('Itens salvos com sucesso!', 'success');
+        window.closeTableModal();
+      };
+
+      function renderModalReceipt(o) {
+        var el = document.getElementById('modal-receipt-container');
+        if (!el || !o) return;
+        var d = new Date(o.openedAt || Date.now());
+        var dateStr = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' +
+          d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        el.innerHTML = buildReceiptHTML({
+          subtitle: 'COMANDA ABERTA • CUPOM NÃO FISCAL',
+          table: o.table,
+          customer: o.customer,
+          operator: o.waiterName || o.collaboratorName || '--',
+          dateStr: dateStr,
+          items: o.items || [],
+          editable: true,
+          showRemove: true,
+          target: 'modal',
+          highlightKey: lastAddedKey.modal,
+          totalLabel: 'TOTAL PARCIAL',
+        });
+      }
+
+      window.openCheckoutDirect = function (id) {
+        var o = state.comandas.find(function (c) { return String(c.id) === String(id); });
+        if (!o || !canAccessOrder(o)) {
+          showToast('Você só pode encerrar suas próprias comandas.', 'error');
+          return;
+        }
+        activeOrderId = String(id);
+        window.openCheckoutModal();
+      };
+
+      window.openCheckoutModal = function () {
+        var o = state.comandas.find(function (c) { return String(c.id) === String(activeOrderId); });
+        if (!o || !canAccessOrder(o)) return;
+        document.getElementById('checkout-sub').textContent = 'Mesa ' + o.table + ' • ' + o.customer;
+        document.getElementById('checkout-fee-toggle').checked = false;
+        document.getElementById('checkout-split').value = 1;
+        document.getElementById('checkout-method').value = 'Pix';
+        document.getElementById('checkout-cash-received').value = '';
+        window.updateCheckoutCalc();
+        document.getElementById('modal-checkout').classList.remove('hidden');
+      };
+
+      window.closeCheckoutModal = function () {
+        document.getElementById('modal-checkout').classList.add('hidden');
+      };
+
+      window.updateCheckoutCalc = function () {
+        var o = state.comandas.find(function (c) { return String(c.id) === String(activeOrderId); });
+        if (!o) return;
+        var sub = orderSubtotal(o);
+        var fee = document.getElementById('checkout-fee-toggle').checked ? sub * 0.1 : 0;
+        var total = sub + fee;
+        var split = Math.max(1, parseInt(document.getElementById('checkout-split').value, 10) || 1);
+        var method = document.getElementById('checkout-method').value;
+        document.getElementById('checkout-subtotal').textContent = formatBRL(sub);
+        document.getElementById('checkout-fee-value').textContent = formatBRL(fee);
+        document.getElementById('checkout-total').textContent = formatBRL(total);
+        document.getElementById('checkout-split-value').textContent = formatBRL(total / split) + ' / pessoa';
+        document.getElementById('checkout-cash-box').classList.toggle('hidden', method !== 'Dinheiro');
+        if (method === 'Dinheiro') {
+          var rec = parseFloat(document.getElementById('checkout-cash-received').value) || 0;
+          document.getElementById('checkout-change').textContent = formatBRL(Math.max(0, rec - total));
+        }
+      };
+
+      window.confirmCloseOrder = function () {
+        var o = state.comandas.find(function (c) { return String(c.id) === String(activeOrderId); });
+        if (!o || !canAccessOrder(o)) return;
+        var sub = orderSubtotal(o);
+        var fee = document.getElementById('checkout-fee-toggle').checked ? sub * 0.1 : 0;
+        var total = sub + fee;
+        var method = document.getElementById('checkout-method').value;
+        o.status = 'fechada';
+        o.subtotal = sub;
+        o.serviceFee = fee;
+        o.finalTotal = total;
+        o.paymentMethod = method;
+        o.closedAt = new Date().toISOString();
+        persistDoc('comandas', o.id, o);
+        window.closeCheckoutModal();
+        window.closeTableModal();
+        playSound('success');
+        showToast('Comanda Mesa ' + o.table + ' encerrada (' + formatBRL(total) + ')!', 'success');
+        refreshAll();
+      };
+
+      // ==================== RANKING ====================
+      function renderRanking() {
+        var resetIso = state.generalConfig && state.generalConfig.rankingResetAt;
+        var resetMs = resetIso ? new Date(resetIso).getTime() : 0;
+        var banner = document.getElementById('ranking-reset-banner');
+        if (resetIso) {
+          banner.classList.remove('hidden');
+          banner.textContent = 'ℹ️ Ciclo do ranking iniciado em ' + new Date(resetIso).toLocaleString('pt-BR');
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        var closed = state.comandas.filter(function (c) {
+          if (c.status !== 'fechada' && c.status !== 'closed') return false;
+          var ts = new Date(c.closedAt || c.openedAt).getTime();
+          return !resetMs || ts > resetMs;
+        });
+
+        var totalSold = closed.reduce(function (s, o) { return s + Number(o.finalTotal || orderSubtotal(o)); }, 0);
+        document.getElementById('rank-kpi-total').textContent = formatBRL(totalSold);
+        document.getElementById('rank-kpi-orders').textContent = closed.length;
+        document.getElementById('rank-kpi-avg').textContent = formatBRL(closed.length ? totalSold / closed.length : 0);
+
+        var map = {};
+        closed.forEach(function (o) {
+          var n = o.waiterName || o.collaboratorName || 'Equipe';
+          if (!map[n]) map[n] = { name: n, total: 0, orders: 0 };
+          map[n].total += Number(o.finalTotal || orderSubtotal(o));
+          map[n].orders += 1;
+        });
+        var arr = Object.values(map).sort(function (a, b) { return b.total - a.total; });
+        var list = document.getElementById('ranking-list');
+        if (!arr.length) {
+          list.innerHTML = '<div class="bg-cardDark border border-dashed border-borderDark rounded-2xl p-8 text-center text-xs text-slate-400">Nenhuma venda registrada neste ciclo.</div>';
+          return;
+        }
+        var medals = ['🥇', '🥈', '🥉'];
+        list.innerHTML = arr.map(function (c, i) {
+          return '<div class="bg-cardDark border border-borderDark rounded-2xl p-4 flex items-center justify-between gap-2">' +
+            '<div class="flex items-center gap-3 min-w-0"><span class="text-2xl shrink-0">' + (medals[i] || '#' + (i + 1)) + '</span>' +
+            '<div class="min-w-0"><div class="font-extrabold text-white text-sm truncate">' + esc(c.name) + '</div><div class="text-xs text-slate-400">' + c.orders + ' comanda(s)</div></div></div>' +
+            '<div class="font-mono font-extrabold text-emerald-400 shrink-0">' + formatBRL(c.total) + '</div></div>';
+        }).join('');
+      }
+
+      // ==================== FIDELIDADE ====================
+      function syncLoyaltyInputs() {
+        var cfg = state.loyaltyConfig || DEFAULT_LOYALTY;
+        var pairs = [
+          ['cfg-month-goal', 'fid-month-goal', cfg.monthlyGoal || 5],
+          ['cfg-month-reward', 'fid-month-reward', cfg.monthlyRewardText || DEFAULT_LOYALTY.monthlyRewardText],
+          ['cfg-year-goal', 'fid-year-goal', cfg.yearlyGoal || 12],
+          ['cfg-year-reward', 'fid-year-reward', cfg.yearlyRewardText || DEFAULT_LOYALTY.yearlyRewardText],
+        ];
+        pairs.forEach(function (p) {
+          var a = document.getElementById(p[0]);
+          var b = document.getElementById(p[1]);
+          if (a) a.value = p[2];
+          if (b) b.value = p[2];
+        });
+      }
+
+      window.saveLoyaltyConfigFromTab = function (src) {
+        if (!isManager()) return;
+        var prefix = src === 'fid' ? 'fid-' : 'cfg-';
+        state.loyaltyConfig = Object.assign({}, state.loyaltyConfig, {
+          monthlyGoal: Math.max(1, parseInt(document.getElementById(prefix + 'month-goal').value, 10) || 5),
+          monthlyRewardText: document.getElementById(prefix + 'month-reward').value.trim() || DEFAULT_LOYALTY.monthlyRewardText,
+          yearlyGoal: Math.max(1, parseInt(document.getElementById(prefix + 'year-goal').value, 10) || 12),
+          yearlyRewardText: document.getElementById(prefix + 'year-reward').value.trim() || DEFAULT_LOYALTY.yearlyRewardText,
+        });
+        persistDoc('configuracoes', 'fidelidade', state.loyaltyConfig);
+        syncLoyaltyInputs();
+        playSound('success');
+        showToast('Metas de fidelidade salvas!', 'success');
+        renderLoyalty();
+      };
+
+      function renderLoyalty() {
+        var cfg = state.loyaltyConfig || DEFAULT_LOYALTY;
+        var mGoal = Math.max(1, parseInt(cfg.monthlyGoal, 10) || 5);
+        var yGoal = Math.max(1, parseInt(cfg.yearlyGoal, 10) || 12);
+        var mText = cfg.monthlyRewardText || DEFAULT_LOYALTY.monthlyRewardText;
+        var yText = cfg.yearlyRewardText || DEFAULT_LOYALTY.yearlyRewardText;
+        document.getElementById('loyalty-subtitle').innerHTML = mGoal + ' visitas/mês = <span class="text-amber-400 font-semibold">' + esc(mText) + '</span> • ' + yGoal + ' visitas/ano = <span class="text-emerald-400 font-semibold">' + esc(yText) + '</span>';
+
+        var resetIso = cfg.loyaltyResetAt;
+        var banner = document.getElementById('loyalty-reset-banner');
+        if (resetIso) {
+          banner.classList.remove('hidden');
+          banner.textContent = 'ℹ️ Ciclo de fidelidade reiniciado em ' + new Date(resetIso).toLocaleString('pt-BR');
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        var arr = Object.values(getLoyaltyStatsMap()).sort(function (a, b) { return b.month - a.month; });
+        var el = document.getElementById('loyalty-list');
+        if (!arr.length) {
+          el.innerHTML = '<div class="bg-cardDark border border-dashed border-borderDark rounded-2xl p-8 text-center text-xs text-slate-400">Nenhum cliente finalizado neste ciclo.</div>';
+          return;
+        }
+        el.innerHTML = arr.map(function (c) {
+          var mPct = Math.min(100, Math.round((c.month / mGoal) * 100));
+          var yPct = Math.min(100, Math.round((c.year / yGoal) * 100));
+          return '<div class="bg-cardDark border border-borderDark rounded-2xl p-4 space-y-2.5">' +
+            '<div class="flex justify-between items-center gap-2"><h4 class="font-extrabold text-white truncate">' + esc(c.name) + '</h4><span class="font-mono font-bold text-emerald-400 text-sm shrink-0">' + formatBRL(c.spent) + '</span></div>' +
+            '<div><div class="flex justify-between text-[11px] mb-1 gap-2"><span class="truncate">' + esc(mText) + '</span><span class="shrink-0">' + c.month + '/' + mGoal + '</span></div>' +
+            '<div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden"><div class="h-full bg-amber-400" style="width:' + mPct + '%"></div></div></div>' +
+            '<div><div class="flex justify-between text-[11px] mb-1 gap-2"><span class="truncate">' + esc(yText) + '</span><span class="shrink-0">' + c.year + '/' + yGoal + '</span></div>' +
+            '<div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden"><div class="h-full bg-emerald-400" style="width:' + yPct + '%"></div></div></div>' +
+          '</div>';
+        }).join('');
+      }
+
+      // ==================== GESTÃO: USERS & MENU ====================
+      window.addStaffUser = function () {
+        if (!isManager()) return;
+        var name = document.getElementById('cfg-user-name').value.trim();
+        var username = document.getElementById('cfg-user-login').value.trim().toLowerCase();
+        var password = document.getElementById('cfg-user-pass').value.trim();
+        if (!name || !username || !password) {
+          playSound('error');
+          showToast('Preencha nome, login e senha!', 'error');
+          return;
+        }
+        if (state.users.some(function (u) { return norm(u.username) === norm(username); })) {
+          playSound('error');
+          showToast('Este login já existe!', 'error');
+          return;
+        }
+        var u = { id: 'u_' + Date.now(), name: name, username: username, password: password, role: 'staff' };
+        state.users.push(u);
+        persistDoc('usuarios', u.id, u);
+        document.getElementById('cfg-user-name').value = '';
+        document.getElementById('cfg-user-login').value = '';
+        document.getElementById('cfg-user-pass').value = '';
+        renderUsersManage();
+        playSound('success');
+        showToast('Colaborador adicionado!', 'success');
+      };
+
+      window.removeStaffUser = function (id) {
+        if (!isManager()) return;
+        if (String(id) === 'u_gerente') return;
+        state.users = state.users.filter(function (u) { return String(u.id) !== String(id); });
+        deleteDoc('usuarios', id);
+        renderUsersManage();
+      };
+
+      function renderUsersManage() {
+        var el = document.getElementById('users-manage-list');
+        if (!el) return;
+        el.innerHTML = state.users.map(function (u) {
+          var isMgr = u.role === 'manager' || u.role === 'gerente';
+          return '<div class="flex items-center justify-between gap-2 bg-slate-900/70 rounded-xl px-3 py-2 border border-borderDark text-xs">' +
+            '<div class="min-w-0"><div class="font-bold text-white truncate">' + esc(u.name) + '</div><div class="text-[10px] text-slate-400 font-mono truncate">' + esc(u.username) + ' • ' + (isMgr ? 'MANAGER' : 'STAFF') + '</div></div>' +
+            (isMgr ? '<span class="text-[10px] text-amber-400 font-bold shrink-0">MASTER</span>'
+              : '<button type="button" onclick="window.removeStaffUser(\'' + String(u.id) + '\')" class="w-6 h-6 shrink-0 rounded bg-red-950/70 text-red-300 font-bold">✕</button>') +
+          '</div>';
+        }).join('');
+      }
+
+      window.addMenuItem = function () {
+        if (!isManager()) return;
+        var name = document.getElementById('cfg-menu-name').value.trim();
+        var price = parseFloat(document.getElementById('cfg-menu-price').value);
+        if (!name || isNaN(price) || price < 0) {
+          playSound('error');
+          showToast('Informe nome e preço!', 'error');
+          return;
+        }
+        var item = { id: 'm_' + Date.now(), name: name, price: price };
+        state.menu.push(item);
+        persistDoc('cardapio', item.id, item);
+        document.getElementById('cfg-menu-name').value = '';
+        document.getElementById('cfg-menu-price').value = '';
+        renderQuickMenus();
+        renderMenuManage();
+        playSound('success');
+        showToast('Produto salvo no cardápio!', 'success');
+      };
+
+      window.removeMenuItem = function (id) {
+        if (!isManager()) return;
+        state.menu = state.menu.filter(function (m) { return String(m.id) !== String(id); });
+        deleteDoc('cardapio', id);
+        renderQuickMenus();
+        renderMenuManage();
+      };
+
+      function renderMenuManage() {
+        var el = document.getElementById('menu-manage-list');
+        if (!el) return;
+        el.innerHTML = state.menu.map(function (m) {
+          return '<div class="flex items-center justify-between gap-2 bg-slate-900/70 rounded-xl px-3 py-2 border border-borderDark text-xs">' +
+            '<span class="font-bold text-white truncate">' + esc(m.name) + '</span>' +
+            '<div class="flex items-center gap-2 shrink-0"><span class="font-mono text-emerald-400 font-bold">' + formatBRL(m.price) + '</span>' +
+            '<button type="button" onclick="window.removeMenuItem(\'' + String(m.id) + '\')" class="w-6 h-6 rounded bg-red-950/70 text-red-300 font-bold">✕</button></div></div>';
+        }).join('');
+      }
+
+      // ==================== DOUBLE CONFIRMATION ====================
+      window.openConfirmReset = function (type) {
+        if (!isManager()) return;
+        pendingAction = type;
+        if (type === 'loyalty') {
+          document.getElementById('confirm-title').textContent = 'Limpar / Zerar Fidelidade';
+          document.getElementById('confirm-desc').textContent = 'Reinicia a contagem de visitas e brindes a partir de agora (loyaltyResetAt). As comandas históricas não são apagadas.';
+        } else if (type === 'ranking') {
+          document.getElementById('confirm-title').textContent = 'Limpar / Zerar Ranking';
+          document.getElementById('confirm-desc').textContent = 'Reinicia o ranking da equipe a partir de agora (rankingResetAt). As comandas históricas não são apagadas.';
+        } else if (type === 'history') {
+          document.getElementById('confirm-title').textContent = 'Limpar Histórico';
+          document.getElementById('confirm-desc').textContent = 'Remove permanentemente todas as comandas com status FECHADA do localStorage e do Firestore. As mesas ABERTAS serão mantidas intactas.';
+        }
+        document.getElementById('confirm-check').checked = false;
+        document.getElementById('confirm-btn').disabled = true;
+        document.getElementById('modal-confirm').classList.remove('hidden');
+      };
+
+      window.closeConfirmModal = function () {
+        document.getElementById('modal-confirm').classList.add('hidden');
+        pendingAction = null;
+      };
+
+      window.toggleConfirmBtn = function () {
+        document.getElementById('confirm-btn').disabled = !document.getElementById('confirm-check').checked;
+      };
+
+      window.executeConfirmAction = function () {
+        if (!isManager() || !pendingAction) return;
+        var nowIso = new Date().toISOString();
+        if (pendingAction === 'loyalty') {
+          state.loyaltyConfig = Object.assign({}, state.loyaltyConfig, { loyaltyResetAt: nowIso });
+          persistDoc('configuracoes', 'fidelidade', state.loyaltyConfig);
+          showToast('Fidelidade zerada para novo ciclo!', 'success');
+          renderLoyalty();
+        } else if (pendingAction === 'ranking') {
+          state.generalConfig = Object.assign({}, state.generalConfig, { rankingResetAt: nowIso });
+          persistDoc('configuracoes', 'geral', state.generalConfig);
+          showToast('Ranking zerado para novo ciclo!', 'success');
+          renderRanking();
+        } else if (pendingAction === 'history') {
+          var toDelete = state.comandas.filter(function (c) { return c.status === 'fechada' || c.status === 'closed'; });
+          state.comandas = state.comandas.filter(function (c) { return c.status !== 'fechada' && c.status !== 'closed'; });
+          saveLocal();
+          if (useCloud && db) {
+            toDelete.forEach(function (c) {
+              try { db.collection('comandas').doc(String(c.id)).delete().catch(function () {}); } catch (e) {}
+            });
+          }
+          showToast(toDelete.length + ' comanda(s) fechada(s) removida(s)!', 'success');
+          refreshAll();
+        }
+        playSound('success');
+        window.closeConfirmModal();
+      };
+
+      // ==================== IMMEDIATE BOOT ====================
+      loadLocal();
+      renderQuickMenus();
+      initFirebase();
+    })();
+  </script>
+</body>
+</html>
