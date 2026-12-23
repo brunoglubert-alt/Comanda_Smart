@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ComandaSmart Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -1302,33 +1303,39 @@
       function drawSimpleQrCanvas(canvas, text) {
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
-        const size = 21;
-        const cell = Math.floor(canvas.width / size);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#0f172a';
 
-        let hash = 2166136261;
-        for (let i = 0; i < text.length; i++) {
-          hash ^= text.charCodeAt(i);
-          hash = Math.imul(hash, 16777619);
+        // Gera matriz QR Code real (padrão ISO/IEC 18004) escaneável por apps de banco
+        if (typeof window.qrcode !== 'function') {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = '#b91c1c';
+          ctx.font = 'bold 12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Erro ao carregar lib QR', canvas.width / 2, canvas.height / 2);
+          return;
         }
 
-        const isFinder = (r, c) =>
-          (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
+        const qr = window.qrcode(0, 'M');
+        qr.addData(text);
+        qr.make();
 
-        for (let r = 0; r < size; r++) {
-          for (let c = 0; c < size; c++) {
-            let dark = false;
-            if (isFinder(r, c)) {
-              const rr = r >= size - 7 ? r - (size - 7) : r;
-              const cc = c >= size - 7 ? c - (size - 7) : c;
-              dark = rr === 0 || rr === 6 || cc === 0 || cc === 6 || (rr >= 2 && rr <= 4 && cc >= 2 && cc <= 4);
-            } else {
-              const bit = ((hash >>> ((r * size + c) % 24)) ^ (r * 31 + c * 17)) & 1;
-              dark = bit === 1;
+        const moduleCount = qr.getModuleCount();
+        const quietZone = 4; // margem branca obrigatória para leitura
+        const totalModules = moduleCount + quietZone * 2;
+        const scale = Math.max(1, Math.floor(canvas.width / totalModules));
+        const size = totalModules * scale;
+
+        canvas.width = size;
+        canvas.height = size;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = '#000000';
+
+        for (let r = 0; r < moduleCount; r++) {
+          for (let c = 0; c < moduleCount; c++) {
+            if (qr.isDark(r, c)) {
+              ctx.fillRect((c + quietZone) * scale, (r + quietZone) * scale, scale, scale);
             }
-            if (dark) ctx.fillRect(c * cell, r * cell, cell, cell);
           }
         }
       }
