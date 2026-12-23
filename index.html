@@ -20,6 +20,8 @@
   <!-- Firebase v10.12.2 Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <!-- QRCode Generator -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -414,6 +416,32 @@
           </button>
         </div>
 
+        <div class="bg-cardDark border border-emerald-500/40 rounded-2xl p-4 space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-400">💠 Configuração Pix (Exclusivo Gerente)</h4>
+          <p class="text-[10px] text-slate-400">Esta chave será usada automaticamente por todos os colaboradores para gerar o QR Code Pix no fechamento de conta.</p>
+          <div class="grid grid-cols-12 gap-2.5">
+            <div class="col-span-12">
+              <label for="cfg-pix-key" class="block text-[11px] font-semibold text-slate-300 mb-1">Chave Pix (CPF, CNPJ, E-mail, Telefone ou Aleatória)</label>
+              <input id="cfg-pix-key" type="text" placeholder="Ex: 81999999999 ou seu@email.com"
+                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div class="col-span-7">
+              <label for="cfg-pix-name" class="block text-[11px] font-semibold text-slate-300 mb-1">Nome do Recebedor</label>
+              <input id="cfg-pix-name" type="text" maxlength="25" placeholder="Ex: COMANDASMART BAR"
+                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div class="col-span-5">
+              <label for="cfg-pix-city" class="block text-[11px] font-semibold text-slate-300 mb-1">Cidade</label>
+              <input id="cfg-pix-city" type="text" maxlength="15" placeholder="Ex: RECIFE"
+                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-400" />
+            </div>
+          </div>
+          <button type="button" onclick="window.savePixConfig()"
+            class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs uppercase transition active:scale-[0.98]">
+            💾 Salvar Chave Pix
+          </button>
+        </div>
+
         <div class="bg-cardDark border border-red-500/40 rounded-2xl p-4 space-y-2.5">
           <h4 class="text-xs font-bold uppercase tracking-wider text-red-300">🧹 Limpeza &amp; Reinício de Ciclos</h4>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -603,6 +631,27 @@
           </select>
         </div>
 
+        <div id="checkout-pix-box" class="bg-cardDark border border-emerald-500/40 rounded-2xl p-4 space-y-3 text-center">
+          <div class="flex items-center justify-between gap-2 text-left">
+            <div>
+              <div class="text-xs font-extrabold text-emerald-400">QR Code Pix • Valor Exato</div>
+              <div id="checkout-pix-key-label" class="text-[10px] font-mono text-slate-300 truncate max-w-[200px]">Chave: --</div>
+            </div>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-extrabold uppercase">Automático</span>
+          </div>
+          <div id="checkout-pix-qr-wrap" class="flex justify-center">
+            <div id="checkout-pix-qr" class="bg-white p-3 rounded-2xl inline-block shadow-lg"></div>
+          </div>
+          <div id="checkout-pix-missing" class="hidden text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl p-2.5">
+            Chave Pix ainda não configurada pelo gerente.
+          </div>
+          <button id="checkout-pix-copy-btn" type="button" onclick="window.copyPixPayload()"
+            class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-emerald-300 font-bold text-xs uppercase transition active:scale-[0.98]">
+            📋 Copiar Pix Copia e Cola
+          </button>
+          <p class="text-[10px] text-slate-400">Confira o comprovante no banco antes de encerrar a comanda.</p>
+        </div>
+
         <div id="checkout-cash-box" class="hidden bg-cardDark border border-borderDark rounded-2xl p-3.5 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <label for="checkout-cash-received" class="text-xs font-semibold text-slate-300">Valor recebido (R$)</label>
@@ -679,6 +728,9 @@
 
       var DEFAULT_GENERAL = {
         rankingResetAt: null,
+        pixKey: '',
+        pixName: 'COMANDASMART PRO',
+        pixCity: 'RECIFE',
       };
 
       var state = {
@@ -700,6 +752,8 @@
       var audioCtx = null;
       var recognition = null;
       var isListening = false;
+      var currentPixPayload = '';
+      var pixQrInstance = null;
 
       window.onerror = function (msg) {
         try { showToast('Aviso: ' + String(msg), 'error'); } catch (e) {}
@@ -1117,7 +1171,7 @@
         if (tab === 'mesas') renderTables();
         if (tab === 'ranking') renderRanking();
         if (tab === 'fidelidade') renderLoyalty();
-        if (tab === 'gestao') { renderUsersManage(); renderMenuManage(); syncLoyaltyInputs(); }
+        if (tab === 'gestao') { renderUsersManage(); renderMenuManage(); syncLoyaltyInputs(); syncPixInputs(); }
       };
 
       window.switchMesasSubtab = function (sub) {
@@ -1666,6 +1720,106 @@
         document.getElementById('modal-checkout').classList.add('hidden');
       };
 
+      function pixField(id, value) {
+        var s = String(value == null ? '' : value);
+        var len = s.length < 10 ? '0' + s.length : String(s.length);
+        return id + len + s;
+      }
+
+      function pixCrc16(payload) {
+        var crc = 0xFFFF;
+        for (var i = 0; i < payload.length; i++) {
+          crc ^= payload.charCodeAt(i) << 8;
+          for (var j = 0; j < 8; j++) {
+            crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+            crc &= 0xFFFF;
+          }
+        }
+        return crc.toString(16).toUpperCase().padStart(4, '0');
+      }
+
+      function buildPixPayload(key, name, city, amount, txid) {
+        var cleanKey = String(key || '').trim();
+        var cleanName = String(name || 'COMANDASMART').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim().slice(0, 25) || 'RECEBEDOR';
+        var cleanCity = String(city || 'BRASIL').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim().slice(0, 15) || 'BRASIL';
+        var cleanTxid = String(txid || '***').replace(/[^A-Za-z0-9]/g, '').slice(0, 25) || '***';
+        var merchantAccount = pixField('00', 'br.gov.bcb.pix') + pixField('01', cleanKey);
+        var payload =
+          pixField('00', '01') +
+          pixField('26', merchantAccount) +
+          pixField('52', '0000') +
+          pixField('53', '986') +
+          pixField('54', Number(amount || 0).toFixed(2)) +
+          pixField('58', 'BR') +
+          pixField('59', cleanName) +
+          pixField('60', cleanCity) +
+          pixField('62', pixField('05', cleanTxid)) +
+          '6304';
+        return payload + pixCrc16(payload);
+      }
+
+      function renderCheckoutPix(o, total) {
+        var pixBox = document.getElementById('checkout-pix-box');
+        var qrWrap = document.getElementById('checkout-pix-qr-wrap');
+        var qrEl = document.getElementById('checkout-pix-qr');
+        var missingEl = document.getElementById('checkout-pix-missing');
+        var copyBtn = document.getElementById('checkout-pix-copy-btn');
+        var keyLabel = document.getElementById('checkout-pix-key-label');
+        if (!pixBox || !qrEl) return;
+
+        var cfg = state.generalConfig || DEFAULT_GENERAL;
+        var pixKey = String(cfg.pixKey || '').trim();
+        if (!pixKey) {
+          currentPixPayload = '';
+          keyLabel.textContent = 'Chave: Não cadastrada';
+          qrWrap.classList.add('hidden');
+          copyBtn.classList.add('hidden');
+          missingEl.classList.remove('hidden');
+          return;
+        }
+
+        keyLabel.textContent = 'Chave: ' + pixKey;
+        qrWrap.classList.remove('hidden');
+        copyBtn.classList.remove('hidden');
+        missingEl.classList.add('hidden');
+
+        var txid = 'MESA' + normalizeTableId(o.table);
+        currentPixPayload = buildPixPayload(pixKey, cfg.pixName, cfg.pixCity, total, txid);
+
+        qrEl.innerHTML = '';
+        if (typeof QRCode !== 'undefined') {
+          pixQrInstance = new QRCode(qrEl, {
+            text: currentPixPayload,
+            width: 180,
+            height: 180,
+            correctLevel: QRCode.CorrectLevel.M,
+          });
+        } else {
+          qrEl.innerHTML = '<div class="text-[10px] text-slate-700 font-mono p-2">QR Code indisponível offline. Use o botão Copiar Pix.</div>';
+        }
+      }
+
+      window.copyPixPayload = function () {
+        if (!currentPixPayload) {
+          showToast('Nenhum código Pix disponível.', 'error');
+          return;
+        }
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = currentPixPayload;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          playSound('success');
+          showToast('Pix Copia e Cola copiado!', 'success');
+        } catch (e) {
+          showToast('Não foi possível copiar o código Pix.', 'error');
+        }
+      };
+
       window.updateCheckoutCalc = function () {
         var o = state.comandas.find(function (c) { return String(c.id) === String(activeOrderId); });
         if (!o) return;
@@ -1678,7 +1832,11 @@
         document.getElementById('checkout-fee-value').textContent = formatBRL(fee);
         document.getElementById('checkout-total').textContent = formatBRL(total);
         document.getElementById('checkout-split-value').textContent = formatBRL(total / split) + ' / pessoa';
+        document.getElementById('checkout-pix-box').classList.toggle('hidden', method !== 'Pix');
         document.getElementById('checkout-cash-box').classList.toggle('hidden', method !== 'Dinheiro');
+        if (method === 'Pix') {
+          renderCheckoutPix(o, total);
+        }
         if (method === 'Dinheiro') {
           var rec = parseFloat(document.getElementById('checkout-cash-received').value) || 0;
           document.getElementById('checkout-change').textContent = formatBRL(Math.max(0, rec - total));
@@ -1752,6 +1910,40 @@
       }
 
       // ==================== FIDELIDADE ====================
+      function syncPixInputs() {
+        var cfg = state.generalConfig || DEFAULT_GENERAL;
+        var k = document.getElementById('cfg-pix-key');
+        var n = document.getElementById('cfg-pix-name');
+        var c = document.getElementById('cfg-pix-city');
+        if (k) k.value = cfg.pixKey || '';
+        if (n) n.value = cfg.pixName || 'COMANDASMART PRO';
+        if (c) c.value = cfg.pixCity || 'RECIFE';
+      }
+
+      window.savePixConfig = function () {
+        if (!isManager()) {
+          playSound('error');
+          showToast('Apenas o gerente pode alterar a chave Pix!', 'error');
+          return;
+        }
+        var key = document.getElementById('cfg-pix-key').value.trim();
+        var name = document.getElementById('cfg-pix-name').value.trim() || 'COMANDASMART PRO';
+        var city = document.getElementById('cfg-pix-city').value.trim() || 'RECIFE';
+        if (!key) {
+          playSound('error');
+          showToast('Informe uma chave Pix válida!', 'error');
+          return;
+        }
+        state.generalConfig = Object.assign({}, state.generalConfig, {
+          pixKey: key,
+          pixName: name,
+          pixCity: city,
+        });
+        persistDoc('configuracoes', 'geral', state.generalConfig);
+        playSound('success');
+        showToast('Chave Pix salva e atualizada para toda a equipe!', 'success');
+      };
+
       function syncLoyaltyInputs() {
         var cfg = state.loyaltyConfig || DEFAULT_LOYALTY;
         var pairs = [
