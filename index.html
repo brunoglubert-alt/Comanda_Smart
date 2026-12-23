@@ -397,6 +397,21 @@
         <button type="button" onclick="window.closeTableModal()" class="w-9 h-9 rounded-full bg-slate-800 text-slate-200 font-bold">✕</button>
       </div>
       <div id="modal-table-items" class="space-y-1.5"></div>
+      <!-- Adicionar novos produtos diretamente na comanda aberta -->
+      <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2.5">
+        <div class="text-[11px] font-bold text-emerald-300 uppercase tracking-wider">+ Adicionar novo produto</div>
+        <div id="modal-quick-menus" class="flex gap-2 overflow-x-auto pb-1"></div>
+        <div class="grid grid-cols-12 gap-2">
+          <input id="modal-manual-name" type="text" placeholder="Novo item (ex: Espetinho Carne)"
+            class="col-span-6 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
+          <input id="modal-manual-price" type="number" step="0.01" min="0" placeholder="R$"
+            class="col-span-3 px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
+          <button type="button" onclick="window.addManualItemToOpenOrder()"
+            class="col-span-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">
+            + Add
+          </button>
+        </div>
+      </div>
       <div class="flex items-center justify-between pt-2 border-t border-borderDark">
         <span class="text-xs text-slate-400">Total</span>
         <span id="modal-table-total" class="text-lg font-extrabold text-emerald-400">R$ 0,00</span>
@@ -954,6 +969,16 @@
           if (openCountEl) openCountEl.textContent = String(state.openOrders.length);
           if (histCountEl) histCountEl.textContent = String(visibleClosedAll.length);
 
+          // Atualiza os KPIs do topo (Mesas Ativas, Em Aberto e Encerrado)
+          const openTotalVal = state.openOrders.reduce((s, o) => s + getOrderTotal(o), 0);
+          const closedTotalVal = visibleClosedAll.reduce((s, o) => s + (Number(o.total) || 0), 0);
+          const kpiOpenCount = document.getElementById('kpi-open-count');
+          const kpiOpenTotal = document.getElementById('kpi-open-total');
+          const kpiClosedTotal = document.getElementById('kpi-closed-total');
+          if (kpiOpenCount) kpiOpenCount.textContent = String(state.openOrders.length);
+          if (kpiOpenTotal) kpiOpenTotal.textContent = fmtBRL(openTotalVal);
+          if (kpiClosedTotal) kpiClosedTotal.textContent = fmtBRL(closedTotalVal);
+
           openWrap.innerHTML = state.openOrders.length
             ? state.openOrders.map((o) => `
                 <div class="p-4 rounded-2xl bg-cardDark border border-borderDark space-y-3">
@@ -1130,7 +1155,51 @@
         `;
 
         document.getElementById('modal-table-total').textContent = fmtBRL(getOrderTotal(ord));
+        const modalQuick = document.getElementById('modal-quick-menus');
+        if (modalQuick) {
+          modalQuick.innerHTML = state.menu.map((item) => `
+            <button type="button" onclick="window.addMenuQuickToOpenOrder('${item.id}')"
+              class="min-w-[130px] shrink-0 px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-left transition active:scale-[0.98]">
+              <div class="text-[11px] font-bold text-white truncate">${escapeHtml(item.name)}</div>
+              <div class="text-[10px] text-emerald-400 font-bold">${fmtBRL(item.price)}</div>
+            </button>
+          `).join('');
+        }
         document.getElementById('modal-table').classList.remove('hidden');
+      };
+
+      function addItemToOpenOrder(orderId, name, price) {
+        const ord = state.openOrders.find((o) => o.id === orderId);
+        if (!ord) return;
+        const existing = ord.items.find((i) => i.name.toLowerCase() === name.toLowerCase() && Number(i.price) === Number(price));
+        if (existing) existing.qty += 1;
+        else ord.items.push({ name, price: Number(price), qty: 1 });
+        saveState();
+        renderAllViews();
+        window.openTableModal(orderId);
+        showToast(`${name} adicionado à Mesa ${ord.table}!`, 'success');
+      }
+
+      window.addMenuQuickToOpenOrder = function (menuId) {
+        if (!activeOrderId) return;
+        const item = state.menu.find((m) => m.id === menuId);
+        if (!item) return;
+        addItemToOpenOrder(activeOrderId, item.name, item.price);
+      };
+
+      window.addManualItemToOpenOrder = function () {
+        if (!activeOrderId) return;
+        const nameEl = document.getElementById('modal-manual-name');
+        const priceEl = document.getElementById('modal-manual-price');
+        const name = (nameEl?.value || '').trim();
+        const price = parseFloat(priceEl?.value || '0');
+        if (!name || isNaN(price) || price <= 0) {
+          showToast('Informe o nome e o valor do novo item.', 'warn');
+          return;
+        }
+        addItemToOpenOrder(activeOrderId, name, price);
+        nameEl.value = '';
+        priceEl.value = '';
       };
 
       window.changeOpenOrderQty = function (orderId, itemIdx, delta) {
