@@ -325,36 +325,67 @@
       <!-- TAB: ADMIN (EXCLUSIVO GERENTE) -->
       <section id="view-admin" class="hidden space-y-4">
         <div class="bg-cardDark border border-borderDark rounded-2xl p-4 space-y-3">
-          <h2 class="text-sm font-extrabold text-emerald-300">Configuração Pix (Exclusivo Gerente)</h2>
+          <h2 class="text-sm font-extrabold text-white">Configuração Pix (QR Code)</h2>
           <p class="text-xs text-slate-400">
-            A chave cadastrada aqui é aplicada automaticamente para todos os colaboradores no fechamento via Pix.
+            Cadastre a chave Pix oficial do estabelecimento para gerar QR Code real no fechamento das comandas.
           </p>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Chave Pix</label>
-              <input id="pix-key-input" type="text" placeholder="CPF, CNPJ, e-mail, cel ou aleatória"
-                class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-sm text-white" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Nome do Recebedor</label>
-              <input id="pix-name-input" type="text" placeholder="Ex: ESPETINHO DO ZE"
-                class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-sm text-white" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Cidade</label>
-              <input id="pix-city-input" type="text" placeholder="Ex: RECIFE"
-                class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-sm text-white" />
-            </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="pix-key-input" type="text" placeholder="Chave Pix (CPF, CNPJ, Email, Tel ou Aleatória)"
+              class="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
+            <input id="pix-city-input" type="text" placeholder="Cidade (ex: RECIFE)"
+              class="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
           </div>
-          <button type="button" onclick="window.savePixConfig()"
-            class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider">
-            Salvar Configuração Pix
-          </button>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="pix-name-input" type="text" placeholder="Nome do recebedor (ex: COMANDASMART)"
+              class="flex-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
+            <button type="button" onclick="window.savePixConfig()"
+              class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider shrink-0">
+              Salvar Pix
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-cardDark border border-borderDark rounded-2xl p-4 space-y-3">
+          <h2 class="text-sm font-extrabold text-white">Cardápio & Produtos</h2>
+          <p class="text-xs text-slate-400">
+            Cadastre ou exclua produtos exibidos no cardápio rápido.
+          </p>
+          <div class="grid grid-cols-12 gap-2">
+            <input id="admin-menu-name" type="text" placeholder="Nome do produto (ex: Cerveja Amstel 600ml)"
+              class="col-span-6 px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
+            <input id="admin-menu-price" type="number" step="0.01" min="0" placeholder="R$"
+              class="col-span-3 px-2.5 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
+            <button type="button" onclick="window.addMenuProduct()"
+              class="col-span-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">
+              + Produto
+            </button>
+          </div>
+          <div id="menu-admin-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
         </div>
 
         <div class="bg-cardDark border border-borderDark rounded-2xl p-4 space-y-3">
           <h2 class="text-sm font-extrabold text-white">Equipe & Senhas</h2>
-          <div id="users-admin-list" class="space-y-2"></div>
+          <p class="text-xs text-slate-400">
+            Cadastre novos colaboradores/gerentes ou remova acessos antigos.
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="admin-user-name" type="text" placeholder="Nome completo (ex: Carlos Lima)"
+              class="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
+            <input id="admin-user-username" type="text" placeholder="Usuário de login (ex: carlos)"
+              class="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
+            <input id="admin-user-pin" type="password" placeholder="Senha / PIN"
+              class="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
+            <select id="admin-user-role"
+              class="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400">
+              <option value="STAFF">Colaborador (STAFF)</option>
+              <option value="MANAGER">Gerente (MANAGER)</option>
+            </select>
+          </div>
+          <button type="button" onclick="window.addTeamUser()"
+            class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider">
+            + Cadastrar Usuário
+          </button>
+          <div id="users-admin-list" class="space-y-2 pt-2 border-t border-slate-800"></div>
         </div>
       </section>
     </main>
@@ -878,7 +909,7 @@
         const btn = document.getElementById('btn-voice');
         recognition.onstart = () => {
           isListening = true;
-          if (btn) btn.textContent = '🛑 Ouvindo...';
+          if (btn) btn.textContent = '🛑';
         };
         recognition.onresult = (ev) => {
           const text = ev.results?.[0]?.[0]?.transcript || '';
@@ -888,7 +919,7 @@
         };
         recognition.onend = () => {
           isListening = false;
-          if (btn) btn.textContent = '🎤 Falar Pedido';
+          if (btn) btn.textContent = '🎤';
         };
         recognition.start();
       };
@@ -988,10 +1019,10 @@
                     <span class="text-xs text-slate-400 font-semibold">${(o.items || []).reduce((s, i) => s + i.qty, 0)} item(ns)</span>
                   </div>
                   <div>
-            <div class="text-sm font-extrabold text-white">${escapeHtml(o.client || 'Cliente')}</div>
-            <div class="text-xs text-amber-300/90 font-semibold">👤 ${escapeHtml(o.operatorName)}</div>
-          </div>
-          <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+                    <div class="text-sm font-extrabold text-white">${escapeHtml(o.client || 'Cliente')}</div>
+                    <div class="text-xs text-amber-300/90 font-semibold">👤 ${escapeHtml(o.operatorName)}</div>
+                  </div>
+                  <div class="flex items-center justify-between pt-2 border-t border-slate-800">
                     <span class="text-xs text-slate-400">Total parcial</span>
                     <span class="text-base font-extrabold text-emerald-400">${fmtBRL(getOrderTotal(o))}</span>
                   </div>
@@ -1558,35 +1589,143 @@
 
       function renderAdmin() {
         if (currentUser?.role !== 'MANAGER') return;
-        document.getElementById('pix-key-input').value = state.pixConfig.key || '';
-        document.getElementById('pix-name-input').value = state.pixConfig.receiver || '';
-        document.getElementById('pix-city-input').value = state.pixConfig.city || '';
+        const keyInput = document.getElementById('pix-key-input');
+        const nameInput = document.getElementById('pix-name-input');
+        const cityInput = document.getElementById('pix-city-input');
+        if (keyInput) keyInput.value = state.pixConfig.key || '';
+        if (nameInput) nameInput.value = state.pixConfig.receiver || '';
+        if (cityInput) cityInput.value = state.pixConfig.city || '';
+
+        const menuBox = document.getElementById('menu-admin-list');
+        if (menuBox) {
+          menuBox.innerHTML = state.menu.length
+            ? state.menu.map((m) => `
+                <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between gap-2 text-xs">
+                  <div class="min-w-0">
+                    <strong class="text-white truncate block">${escapeHtml(m.name)}</strong>
+                    <span class="text-emerald-400 font-bold">${fmtBRL(m.price)}</span>
+                  </div>
+                  <button type="button" onclick="window.deleteMenuProduct('${m.id}')"
+                    class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-rose-300 text-[11px] font-bold shrink-0">
+                    Excluir
+                  </button>
+                </div>
+              `).join('')
+            : '<div class="p-3 rounded-xl bg-slate-950/50 text-xs text-slate-400 text-center">Nenhum produto cadastrado.</div>';
+        }
+
         const usersBox = document.getElementById('users-admin-list');
         if (usersBox) {
-          usersBox.innerHTML = state.users.map((u) => `
-            <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between text-xs">
-              <div>
-                <strong class="text-white">${escapeHtml(u.name)}</strong>
-                <span class="text-slate-400">(@${escapeHtml(u.username)})</span>
+          usersBox.innerHTML = state.users.map((u) => {
+            const isSelf = u.username === currentUser.username;
+            return `
+              <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div class="min-w-0 space-y-0.5">
+                  <div class="font-extrabold text-white text-sm break-words">${escapeHtml(u.name)}</div>
+                  <div class="text-[11px] text-slate-400 break-all">
+                    Login: <span class="text-slate-200 font-semibold">@${escapeHtml(u.username)}</span>
+                    • PIN: <span class="text-slate-300 font-mono">${escapeHtml(u.pin)}</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-800/70">
+                  <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200 text-[10px] font-bold">${u.role}</span>
+                  ${isSelf
+                    ? '<span class="text-[11px] text-emerald-400 font-semibold">Você</span>'
+                    : `<button type="button" onclick="window.deleteTeamUser('${escapeHtml(u.username)}')"
+                        class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-rose-300 text-[11px] font-bold">
+                        Excluir
+                      </button>`
+                  }
+                </div>
               </div>
-              <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-bold">${u.role}</span>
-            </div>
-          `).join('');
+            `;
+          }).join('');
         }
       }
 
       window.savePixConfig = function () {
-        if (currentUser?.role !== 'MANAGER') {
-          showToast('Apenas o gerente pode alterar a chave Pix.', 'error');
-          return;
-        }
-        state.pixConfig = {
-          key: (document.getElementById('pix-key-input')?.value || '').trim(),
-          receiver: ((document.getElementById('pix-name-input')?.value || '').trim() || 'COMANDASMART').toUpperCase(),
-          city: ((document.getElementById('pix-city-input')?.value || '').trim() || 'BRASIL').toUpperCase()
-        };
+        if (currentUser?.role !== 'MANAGER') return;
+        const key = (document.getElementById('pix-key-input')?.value || '').trim();
+        const receiver = (document.getElementById('pix-name-input')?.value || '').trim() || 'COMANDASMART';
+        const city = (document.getElementById('pix-city-input')?.value || '').trim() || 'RECIFE';
+        state.pixConfig = { key, receiver, city };
         saveState();
         showToast('Configuração Pix salva para toda a equipe!', 'success');
+      };
+
+      window.addMenuProduct = function () {
+        if (currentUser?.role !== 'MANAGER') return;
+        const nameEl = document.getElementById('admin-menu-name');
+        const priceEl = document.getElementById('admin-menu-price');
+        const name = (nameEl?.value || '').trim();
+        const price = parseFloat(priceEl?.value || '0');
+        if (!name || isNaN(price) || price <= 0) {
+          showToast('Informe o nome e o valor válido do produto.', 'warn');
+          return;
+        }
+        state.menu.push({ id: 'm_' + Date.now(), name, price: Number(price) });
+        saveState();
+        nameEl.value = '';
+        priceEl.value = '';
+        renderQuickMenus();
+        renderAdmin();
+        showToast(`Produto "${name}" cadastrado!`, 'success');
+      };
+
+      window.deleteMenuProduct = function (id) {
+        if (currentUser?.role !== 'MANAGER') return;
+        state.menu = state.menu.filter((m) => m.id !== id);
+        saveState();
+        renderQuickMenus();
+        renderAdmin();
+        showToast('Produto excluído do cardápio.', 'info');
+      };
+
+      window.addTeamUser = function () {
+        if (currentUser?.role !== 'MANAGER') return;
+        const nameEl = document.getElementById('admin-user-name');
+        const userEl = document.getElementById('admin-user-username');
+        const pinEl = document.getElementById('admin-user-pin');
+        const roleEl = document.getElementById('admin-user-role');
+
+        const name = (nameEl?.value || '').trim();
+        const username = (userEl?.value || '').trim().toLowerCase().replace(/\s+/g, '');
+        const pin = (pinEl?.value || '').trim();
+        const role = roleEl?.value === 'MANAGER' ? 'MANAGER' : 'STAFF';
+
+        if (!name || !username || !pin) {
+          showToast('Preencha nome, usuário e senha.', 'warn');
+          return;
+        }
+        if (state.users.some((u) => u.username.toLowerCase() === username)) {
+          showToast('Já existe um usuário com esse login.', 'error');
+          return;
+        }
+
+        state.users.push({ username, name, role, pin });
+        saveState();
+        nameEl.value = '';
+        userEl.value = '';
+        pinEl.value = '';
+        renderAdmin();
+        renderRanking();
+        showToast(`Usuário "${name}" cadastrado!`, 'success');
+      };
+
+      window.deleteTeamUser = function (username) {
+        if (currentUser?.role !== 'MANAGER') return;
+        if (username === currentUser.username) {
+          showToast('Você não pode excluir a própria conta em uso.', 'warn');
+          return;
+        }
+        state.users = state.users.filter((u) => u.username !== username);
+        if (localStorage.getItem(DEVICE_USER_KEY) === username) {
+          localStorage.removeItem(DEVICE_USER_KEY);
+        }
+        saveState();
+        renderAdmin();
+        renderRanking();
+        showToast('Usuário removido da equipe.', 'info');
       };
 
       function renderAllViews() {
