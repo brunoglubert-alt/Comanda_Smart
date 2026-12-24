@@ -976,44 +976,44 @@
         const closedWrap = document.getElementById('closed-orders-list');
         const badge = document.getElementById('nav-open-badge');
 
+        const isManager = currentUser?.role === 'MANAGER';
+        const visibleOpenOrders = isManager
+          ? state.openOrders
+          : state.openOrders.filter((o) => o.operator === currentUser?.username);
+
         if (badge) {
-          badge.textContent = String(state.openOrders.length);
-          badge.classList.toggle('hidden', state.openOrders.length === 0);
+          badge.textContent = String(visibleOpenOrders.length);
+          badge.classList.toggle('hidden', visibleOpenOrders.length === 0);
         }
 
         if (openWrap) {
           const sub = document.getElementById('mesas-role-subtitle');
           if (sub) {
-            sub.textContent = currentUser?.role === 'MANAGER'
+            sub.textContent = isManager
               ? 'Visão Gerente: todas as comandas da equipe.'
               : 'Visão Staff: apenas suas próprias comandas.';
           }
-          const visibleClosedAll = currentUser?.role === 'MANAGER'
+          const visibleClosedAll = isManager
             ? state.closedOrders
             : state.closedOrders.filter((o) => o.operator === currentUser?.username);
 
           const openCountEl = document.getElementById('subtab-open-count');
           const histCountEl = document.getElementById('subtab-history-count');
-          if (openCountEl) openCountEl.textContent = String(state.openOrders.length);
+          if (openCountEl) openCountEl.textContent = String(visibleOpenOrders.length);
           if (histCountEl) histCountEl.textContent = String(visibleClosedAll.length);
 
           // Atualiza os KPIs do topo (Mesas Ativas, Em Aberto e Encerrado)
-          const openTotalVal = state.openOrders.reduce((s, o) => s + getOrderTotal(o), 0);
+          const openTotalVal = visibleOpenOrders.reduce((s, o) => s + getOrderTotal(o), 0);
           const closedTotalVal = visibleClosedAll.reduce((s, o) => s + (Number(o.total) || 0), 0);
           const kpiOpenCount = document.getElementById('kpi-open-count');
           const kpiOpenTotal = document.getElementById('kpi-open-total');
           const kpiClosedTotal = document.getElementById('kpi-closed-total');
-          if (kpiOpenCount) kpiOpenCount.textContent = String(state.openOrders.length);
+          if (kpiOpenCount) kpiOpenCount.textContent = String(visibleOpenOrders.length);
           if (kpiOpenTotal) kpiOpenTotal.textContent = fmtBRL(openTotalVal);
           if (kpiClosedTotal) kpiClosedTotal.textContent = fmtBRL(closedTotalVal);
 
-          openWrap.innerHTML = state.openOrders.length
-            ? state.openOrders.map((o) => `
-                <div class="p-4 rounded-2xl bg-cardDark border border-borderDark space-y-3">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-extrabold">Mesa ${escapeHtml(o.table)}</span>
-                    <span class="text-xs text-slate-400 font-semibold">${(o.items || []).reduce((s, i) => s + i.qty, 0)} item(ns)</span>
-                  </div>
+          openWrap.innerHTML = visibleOpenOrders.length
+            ? visibleOpenOrders.map((o) => `
                   <div>
                     <div class="text-sm font-extrabold text-white">${escapeHtml(o.client || 'Cliente')}</div>
                     <div class="text-xs text-amber-300/90 font-semibold">👤 ${escapeHtml(o.operatorName)}</div>
@@ -1126,6 +1126,12 @@
       };
 
       window.quickCloseOrder = function (id) {
+        const ord = state.openOrders.find((o) => o.id === id);
+        if (!ord) return;
+        if (currentUser?.role !== 'MANAGER' && ord.operator !== currentUser?.username) {
+          showToast('Você só pode encerrar as suas próprias comandas.', 'error');
+          return;
+        }
         activeOrderId = id;
         window.openCheckoutModal();
       };
@@ -1133,6 +1139,10 @@
       window.openTableModal = function (id) {
         const ord = state.openOrders.find((o) => o.id === id);
         if (!ord) return;
+        if (currentUser?.role !== 'MANAGER' && ord.operator !== currentUser?.username) {
+          showToast('Você só pode visualizar as suas próprias comandas.', 'error');
+          return;
+        }
         activeOrderId = id;
         const isManager = currentUser?.role === 'MANAGER';
         const nowStr = new Date(ord.createdAt || Date.now()).toLocaleString('pt-BR', {
@@ -1199,6 +1209,10 @@
       function addItemToOpenOrder(orderId, name, price) {
         const ord = state.openOrders.find((o) => o.id === orderId);
         if (!ord) return;
+        if (currentUser?.role !== 'MANAGER' && ord.operator !== currentUser?.username) {
+          showToast('Você só pode alterar as suas próprias comandas.', 'error');
+          return;
+        }
         const existing = ord.items.find((i) => i.name.toLowerCase() === name.toLowerCase() && Number(i.price) === Number(price));
         if (existing) existing.qty += 1;
         else ord.items.push({ name, price: Number(price), qty: 1 });
@@ -1422,6 +1436,10 @@
         const idx = state.openOrders.findIndex((o) => o.id === activeOrderId);
         if (idx === -1) return;
         const ord = state.openOrders[idx];
+        if (currentUser?.role !== 'MANAGER' && ord.operator !== currentUser?.username) {
+          showToast('Você não tem permissão para encerrar a comanda de outro operador.', 'error');
+          return;
+        }
         const total = getOrderTotal(ord);
 
         if (selectedPayMethod === 'PIX') {
